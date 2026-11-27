@@ -8,13 +8,13 @@ class WebSidebar extends StatelessWidget {
     required this.compact,
     required this.selectedIndex,
     required this.onNavigate,
-    required this.onUpload,
+    required this.isAdmin,
   });
 
   final bool compact;
   final int selectedIndex;
   final ValueChanged<int> onNavigate;
-  final VoidCallback onUpload;
+  final bool isAdmin;
 
   static const _destinations = [
     (label: 'Dashboard', icon: Icons.dashboard_outlined),
@@ -24,58 +24,48 @@ class WebSidebar extends StatelessWidget {
   ];
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: compact ? 76 : 264,
-    padding: EdgeInsets.symmetric(horizontal: compact ? 10 : 16, vertical: 22),
-    decoration: const BoxDecoration(
-      color: WebColors.background,
-      border: Border(right: BorderSide(color: Colors.white12)),
-    ),
-    child: Column(
-      children: [
-        Image.asset(
-          'assets/images/app_icon.png',
-          width: compact ? 50 : 150,
-          height: 56,
-          fit: BoxFit.contain,
-        ),
-        const SizedBox(height: 24),
-        SizedBox(
-          width: double.infinity,
-          height: 48,
-          child: FilledButton.icon(
-            onPressed: onUpload,
-            icon: const Icon(Icons.file_upload_outlined, size: 20),
-            label: compact
-                ? const SizedBox.shrink()
-                : const Text('Upload image'),
-            style: FilledButton.styleFrom(
-              backgroundColor: WebColors.accent,
-              foregroundColor: Colors.white,
-              padding: EdgeInsets.symmetric(horizontal: compact ? 10 : 14),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
+  Widget build(BuildContext context) {
+    final destinations = [
+      ..._destinations,
+      if (isAdmin)
+        (label: 'Admin Panel', icon: Icons.admin_panel_settings_outlined),
+    ];
+    return Container(
+      width: compact ? 76 : 264,
+      padding: EdgeInsets.symmetric(horizontal: compact ? 10 : 16, vertical: 22),
+      decoration: const BoxDecoration(
+        color: WebColors.background,
+        border: Border(right: BorderSide(color: Colors.white12)),
+      ),
+      child: Column(
+        children: [
+          Image.asset(
+            'assets/images/app_icon.png',
+            width: compact ? 50 : 150,
+            height: 56,
+            fit: BoxFit.contain,
+          ),
+          const SizedBox(height: 24),
+          for (var i = 0; i < destinations.length; i++) ...[
+            _navItem(context, i, destinations[i]),
+            const SizedBox(height: 4),
+          ],
+          const Spacer(),
+          if (!compact)
+            const Text(
+              'Tilapia Size',
+              style: TextStyle(color: WebColors.muted, fontSize: 12),
             ),
-          ),
-        ),
-        const SizedBox(height: 22),
-        for (var i = 0; i < _destinations.length; i++) ...[
-          _navItem(context, i),
-          const SizedBox(height: 4),
         ],
-        const Spacer(),
-        if (!compact)
-          const Text(
-            'Tilapia Size',
-            style: TextStyle(color: WebColors.muted, fontSize: 12),
-          ),
-      ],
-    ),
-  );
+      ),
+    );
+  }
 
-  Widget _navItem(BuildContext context, int index) {
-    final item = _destinations[index];
+  Widget _navItem(
+    BuildContext context,
+    int index,
+    ({String label, IconData icon}) item,
+  ) {
     final active = selectedIndex == index;
     return Tooltip(
       message: compact ? item.label : '',

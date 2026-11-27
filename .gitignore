@@ -1,2 +1,37 @@
-backend/.env
+.env
+.env.*
+!.env.example
 .vscode
+
+# Local Python environments and caches
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# User uploads and local database copies
+/backend/uploads/
+/backend/*.db
+/backend/*.sqlite*
+
+# Training inputs and outputs (keep dataset configuration and training scripts)
+/backend/datasets/**
+!/backend/datasets/**/
+!/backend/datasets/**/data.yaml
+/runs/
+/backend/runs/
+*.pt
+*.pth
+*.tflite
+/backend/segmentation_test_measurements.csv
+
+# Generated Android reports and local release credentials
+/frontend/tilapiasizeclone/android/build/
+*.jks
+*.keystore
+key.properties

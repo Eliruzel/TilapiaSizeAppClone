@@ -10,10 +10,12 @@ class WebProfileScreen extends StatefulWidget {
     super.key,
     required this.account,
     required this.onLogout,
+    required this.onAccountDeleted,
   });
 
   final Map<String, dynamic> account;
   final VoidCallback onLogout;
+  final VoidCallback onAccountDeleted;
 
   @override
   State<WebProfileScreen> createState() => _WebProfileScreenState();
@@ -22,6 +24,7 @@ class WebProfileScreen extends StatefulWidget {
 class _WebProfileScreenState extends State<WebProfileScreen> {
   late Map<String, dynamic> _account = Map.of(widget.account);
   late final _name = TextEditingController(text: _value('full_name'));
+  late final _username = TextEditingController(text: _value('username'));
   late final _farmName = TextEditingController(text: _value('farm_name'));
   late final _location = TextEditingController(text: _value('farm_location'));
   final _currentPassword = TextEditingController();
@@ -30,6 +33,7 @@ class _WebProfileScreenState extends State<WebProfileScreen> {
   bool _loading = false;
   bool _savingProfile = false;
   bool _savingPassword = false;
+  bool _deletingAccount = false;
   bool _showPasswords = false;
   PickedWebImage? _profileImage;
   bool _pickingProfileImage = false;
@@ -37,6 +41,8 @@ class _WebProfileScreenState extends State<WebProfileScreen> {
   String? _passwordMessage;
   bool _profileMessageError = false;
   bool _passwordMessageError = false;
+  String? _deleteMessage;
+  bool _deleteMessageError = false;
 
   String _value(String key) => _account[key]?.toString().trim() ?? '';
 
@@ -49,6 +55,7 @@ class _WebProfileScreenState extends State<WebProfileScreen> {
   @override
   void dispose() {
     _name.dispose();
+    _username.dispose();
     _farmName.dispose();
     _location.dispose();
     _currentPassword.dispose();
@@ -66,6 +73,7 @@ class _WebProfileScreenState extends State<WebProfileScreen> {
       setState(() {
         _account = result;
         _name.text = _value('full_name');
+        _username.text = _value('username');
         _farmName.text = _value('farm_name');
         _location.text = _value('farm_location');
       });
@@ -113,6 +121,7 @@ class _WebProfileScreenState extends State<WebProfileScreen> {
     try {
       final result = await ApiService.updateProfile(
         fullName: _name.text,
+        username: _username.text,
         farmName: _farmName.text,
         farmLocation: _location.text,
       );
@@ -120,6 +129,7 @@ class _WebProfileScreenState extends State<WebProfileScreen> {
       setState(() {
         _account = result;
         _name.text = _value('full_name');
+        _username.text = _value('username');
         _farmName.text = _value('farm_name');
         _location.text = _value('farm_location');
       });
@@ -182,6 +192,97 @@ class _WebProfileScreenState extends State<WebProfileScreen> {
       );
     } finally {
       if (mounted) setState(() => _savingPassword = false);
+    }
+  }
+
+  Future<void> _deleteAccount() async {
+    if (_deletingAccount) return;
+    final password = TextEditingController();
+    var canConfirm = false;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          backgroundColor: WebColors.surface,
+          title: const Text('Delete your account?'),
+          content: SizedBox(
+            width: 420,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'This permanently deletes your profile, batches, images, measurements, and history. Enter your current password to verify this request.',
+                  style: TextStyle(color: WebColors.muted, height: 1.45),
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: password,
+                  autofocus: true,
+                  obscureText: true,
+                  onChanged: (value) =>
+                      setDialogState(() => canConfirm = value.isNotEmpty),
+                  decoration: const InputDecoration(
+                    labelText: 'Current password',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFFB23A48),
+                foregroundColor: Colors.white,
+              ),
+              onPressed: canConfirm
+                  ? () => Navigator.pop(dialogContext, true)
+                  : null,
+              child: const Text('Permanently delete'),
+            ),
+          ],
+        ),
+      ),
+    );
+    final currentPassword = password.text;
+    password.dispose();
+    if (confirmed != true || !mounted) return;
+
+    setState(() {
+      _deletingAccount = true;
+      _deleteMessage = null;
+    });
+    try {
+      await ApiService.deleteMyAccount(currentPassword: currentPassword);
+      if (mounted) widget.onAccountDeleted();
+    } on ApiException catch (error) {
+      if (mounted) {
+        setState(() {
+          _deleteMessage = error.message;
+          _deleteMessageError = true;
+        });
+      }
+    } on ServerUnavailableException {
+      if (mounted) {
+        setState(() {
+          _deleteMessage = 'Could not connect to the server.';
+          _deleteMessageError = true;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _deleteMessage = 'Could not delete the account. Please try again.';
+          _deleteMessageError = true;
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _deletingAccount = false);
     }
   }
 
@@ -261,6 +362,7 @@ class _WebProfileScreenState extends State<WebProfileScreen> {
         );
         final fullNameCard = _card('Account details', [
           _input(_name, 'Full name'),
+          _input(_username, 'Username (optional, unique)'),
           _input(_farmName, 'Farm name (optional)'),
           _input(_location, 'Farm location (optional)'),
           if (_profileMessage != null)
@@ -275,17 +377,20 @@ class _WebProfileScreenState extends State<WebProfileScreen> {
           _input(_currentPassword, 'Current password', password: true),
           _input(_newPassword, 'New password', password: true),
           _input(_confirmPassword, 'Confirm new password', password: true),
-          CheckboxListTile(
-            contentPadding: EdgeInsets.zero,
-            value: _showPasswords,
-            onChanged: (value) =>
-                setState(() => _showPasswords = value ?? false),
-            activeColor: WebColors.accent,
-            title: const Text(
-              'Show passwords',
-              style: TextStyle(color: WebColors.muted, fontSize: 13),
+          Material(
+            color: Colors.transparent,
+            child: CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _showPasswords,
+              onChanged: (value) =>
+                  setState(() => _showPasswords = value ?? false),
+              activeColor: WebColors.accent,
+              title: const Text(
+                'Show passwords',
+                style: TextStyle(color: WebColors.muted, fontSize: 13),
+              ),
+              controlAffinity: ListTileControlAffinity.leading,
             ),
-            controlAffinity: ListTileControlAffinity.leading,
           ),
           if (_passwordMessage != null)
             _message(_passwordMessage!, _passwordMessageError),
@@ -348,18 +453,28 @@ class _WebProfileScreenState extends State<WebProfileScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
+                if (_deleteMessage != null)
+                  _message(_deleteMessage!, _deleteMessageError),
                 SizedBox(
                   width: double.infinity,
                   child: OutlinedButton.icon(
-                    onPressed: null,
-                    icon: const Icon(Icons.delete_outline),
-                    label: const Text('Delete my account'),
+                    onPressed: _deletingAccount ? null : _deleteAccount,
+                    icon: _deletingAccount
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.delete_outline),
+                    label: Text(
+                      _deletingAccount ? 'Deleting…' : 'Delete my account',
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFFFF9D9D),
+                      side: const BorderSide(color: Color(0x73FF7878)),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 6),
-                const Text(
-                  'Account deletion is not available yet.',
-                  style: TextStyle(color: Color(0xFFFF9D9D), fontSize: 12),
                 ),
               ], danger: true),
             ],

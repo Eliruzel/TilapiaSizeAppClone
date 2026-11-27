@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../services/api_service.dart';
-import '../../../screens/farmer/farmer_dashboard.dart';
+import '../farmer/farmer_dashboard.dart';
 import '../guest/landing_screen.dart';
 import './auth_dialog.dart';
 
@@ -56,7 +56,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute<void>(
-          builder: (_) => FarmerDashboard(account: account),
+          builder: (_) => MobileFarmerDashboard(account: account),
         ),
         (_) => false,
       );

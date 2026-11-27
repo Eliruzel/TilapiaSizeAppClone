@@ -13,7 +13,7 @@ import '../../../website/screens/farmer_dashboard.dart';
 import '../../widgets/connection_error_dialog.dart';
 import '../../../shared/widgets/page_entrance.dart';
 import '../../widgets/terms_dialog.dart';
-import '../../../screens/farmer/farmer_dashboard.dart';
+import '../farmer/farmer_dashboard.dart';
 import '../guest/landing_screen.dart';
 import './forgot_password.dart';
 import './new_password.dart';
@@ -327,7 +327,7 @@ class _AuthDialogState extends State<AuthDialog> {
               : const Duration(milliseconds: 350),
           pageBuilder: (_, animation, secondaryAnimation) => kIsWeb
               ? WebFarmerDashboard(account: account)
-              : FarmerDashboard(account: account),
+              : MobileFarmerDashboard(account: account),
           transitionsBuilder: (_, animation, secondaryAnimation, child) =>
               SmoothPageTransition(
                 animation: animation,

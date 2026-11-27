@@ -1,0 +1,22 @@
+path: datasets/local_dataset
+
+train:
+  - train/images
+  - ../unsupported/other_species/train/images
+  - ../online_dataset/train/images
+  - ../unsupported/random_objects/train/images
+
+val:
+  - valid/images
+  - ../unsupported/other_species/valid/images
+  - ../online_dataset/valid/images
+  - ../unsupported/random_objects/valid/images
+test:
+  - test/images
+  - ../unsupported/other_species/test/images
+  - ../online_dataset/test/images
+  - ../unsupported/random_objects/test/images
+
+nc: 1
+names:
+  0: Tilapia

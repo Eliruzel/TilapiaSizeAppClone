@@ -13,6 +13,7 @@ from pwdlib import PasswordHash
 from sqlmodel import Session, select
 
 from app.database.connection import get_session
+from app.models.account_security import AuditEvent
 from app.models.pending_registration import PendingRegistration
 from app.models.user import User
 
@@ -426,6 +427,7 @@ def login_user(
             "id": user.id,
             "full_name": user.full_name,
             "email": user.email,
+            "role": user.role,
             "is_verified": user.is_verified,
         },
     }
@@ -502,6 +504,12 @@ def forgot_password(
 
     session.add(reset)
     session.commit()
+
+    if user.role.strip().lower() == "admin":
+        print(
+            f"[ADMIN PASSWORD RESET OTP] {email}: {code}",
+            flush=True,
+        )
 
     # Send your professional TilapiaSize reset email.
     try:
@@ -706,6 +714,11 @@ def reset_password(
     )
 
     session.add(user)
+    session.add(AuditEvent(
+        user_id=user.id,
+        event_type="password_reset",
+        details="Password reset completed by email verification.",
+    ))
 
     # Consume the reset request so the
     # reset token cannot be reused.

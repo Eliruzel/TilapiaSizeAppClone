@@ -1,5 +1,10 @@
 
 from sqlmodel import SQLModel, Field
+from datetime import datetime, timezone
+
+
+def utc_now():
+    return datetime.now(timezone.utc)
 
 
 class User(SQLModel, table=True):
@@ -10,8 +15,12 @@ class User(SQLModel, table=True):
 
     # Account information
     full_name: str
+    username: str = Field(default="", max_length=80, index=True)
     email: str = Field(unique=True, index=True)
     password_hash: str
+    profile_picture_url: str | None = Field(default=None, max_length=500)
+    account_status: str = Field(default="active", max_length=24)
+    created_at: datetime = Field(default_factory=utc_now)
 
     # Email verification
     is_verified: bool = Field(default=False)

@@ -4,12 +4,12 @@ import '../../mobile/screens/guest/landing_screen.dart';
 import '../../shared/widgets/page_entrance.dart';
 import '../../services/api_service.dart';
 import '../../theme/web_colors.dart';
+import 'admin_panel_screen.dart';
 import 'dashboard_screen.dart';
 import 'history_screen.dart';
 import 'my_batches_screen.dart';
 import 'profile_screen.dart';
 import '../widgets/web_sidebar.dart';
-import '../widgets/web_upload_dialog.dart';
 
 class WebFarmerDashboard extends StatefulWidget {
   const WebFarmerDashboard({super.key, required this.account});
@@ -21,20 +21,39 @@ class WebFarmerDashboard extends StatefulWidget {
 }
 
 class _WebFarmerDashboardState extends State<WebFarmerDashboard> {
-  static const _titles = ['Dashboard', 'My Batches', 'History', 'Profile'];
+  static const _titles = [
+    'Dashboard',
+    'My Batches',
+    'History',
+    'Profile',
+    'Admin Panel',
+  ];
   int _tab = 0;
+  late Map<String, dynamic> _account = Map.of(widget.account);
+
+  bool get _isAdmin =>
+      _account['role']?.toString().trim().toLowerCase() == 'admin';
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshAccountRole();
+  }
+
+  Future<void> _refreshAccountRole() async {
+    try {
+      final profile = await ApiService.getProfile();
+      if (mounted) setState(() => _account = {..._account, ...profile});
+    } catch (_) {
+      // Keep using the role returned during login if profile refresh fails.
+    }
+  }
 
   void _select(int index) {
     if (_tab == index) return;
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() => _tab = index);
   }
-
-  Future<void> _openUpload() => showDialog<void>(
-    context: context,
-    barrierDismissible: true,
-    builder: (_) => const WebUploadDialog(),
-  );
 
   Future<void> _logout() async {
     final confirmed = await showDialog<bool>(
@@ -66,6 +85,14 @@ class _WebFarmerDashboardState extends State<WebFarmerDashboard> {
     );
   }
 
+  void _returnAfterAccountDeletion() {
+    if (!mounted) return;
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute<void>(builder: (_) => const LandingScreen()),
+      (_) => false,
+    );
+  }
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
@@ -87,7 +114,7 @@ class _WebFarmerDashboardState extends State<WebFarmerDashboard> {
                   compact: compactSidebar,
                   selectedIndex: _tab,
                   onNavigate: _select,
-                  onUpload: _openUpload,
+                  isAdmin: _isAdmin,
                 ),
                 Expanded(
                   child: Column(
@@ -107,9 +134,11 @@ class _WebFarmerDashboardState extends State<WebFarmerDashboard> {
                               ),
                               child: PageEntrance(
                                 key: ValueKey('website-tab-$_tab'),
-                                showLogoLoader: true,
-                                loaderColor: WebColors.accent,
-                                loaderBackgroundColor: WebColors.background,
+                                // Keep tab changes immediate: fade the new
+                                // view in with a small downward drop instead
+                                // of covering it with the logo loading screen.
+                                showLogoLoader: false,
+                                distance: -18,
                                 child: SizedBox.expand(
                                   child: switch (_tab) {
                                     0 => WebDashboardScreen(
@@ -117,9 +146,14 @@ class _WebFarmerDashboardState extends State<WebFarmerDashboard> {
                                     ),
                                     1 => const WebMyBatchesScreen(),
                                     2 => const WebHistoryScreen(),
-                                    _ => WebProfileScreen(
-                                      account: widget.account,
+                                    3 => WebProfileScreen(
+                                      account: _account,
                                       onLogout: _logout,
+                                      onAccountDeleted: _returnAfterAccountDeletion,
+                                    ),
+                                    4 when _isAdmin => const WebAdminPanelScreen(),
+                                    _ => WebDashboardScreen(
+                                      onSeeAll: () => _select(1),
                                     ),
                                   },
                                 ),

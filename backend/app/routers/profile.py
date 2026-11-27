@@ -1,13 +1,18 @@
+import json
+
 import jwt
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+from sqlalchemy import func
 from sqlmodel import Session, select
 
 from app.database.connection import get_session
+from app.models.account_security import AuditEvent
 from app.models.farmer_profile import FarmerProfile
 from app.models.user import User
 from app.routers import auth
+from app.services.account_deletion import delete_user_records, remove_uploaded_files
 
 router = APIRouter(prefix="/profile", tags=["Profile"])
 bearer = HTTPBearer(auto_error=False)
@@ -41,10 +46,11 @@ def current_user(
 class ProfileUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     full_name: str = Field(min_length=1, max_length=120)
+    username: str | None = Field(default=None, max_length=80)
     farm_name: str = Field(default="", max_length=160)
     farm_location: str = Field(default="", max_length=240)
 
-    @field_validator("full_name", "farm_name", "farm_location", mode="before")
+    @field_validator("full_name", "username", "farm_name", "farm_location", mode="before")
     @classmethod
     def strip_text(cls, value):
         return value.strip() if isinstance(value, str) else value
@@ -56,9 +62,16 @@ class PasswordUpdate(BaseModel):
     new_password: str = Field(min_length=8, max_length=256)
 
 
+class AccountDeleteRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    current_password: str = Field(min_length=1, max_length=256)
+
+
 def profile_data(user: User, profile: FarmerProfile | None):
     return {
         "id": user.id, "full_name": user.full_name, "email": user.email,
+        "username": user.username,
+        "role": user.role,
         "farm_name": profile.farm_name if profile else "",
         "farm_location": profile.farm_location if profile else "",
     }
@@ -74,6 +87,24 @@ def update_profile(data: ProfileUpdate, user: User = Depends(current_user),
                    session: Session = Depends(get_session)):
     # Serialize concurrent updates and the initial profile-row insert.
     user = session.exec(select(User).where(User.id == user.id).with_for_update()).one()
+    changed_username = None
+    username = (data.username or "").strip()
+    if username:
+        if len(username) < 3:
+            raise HTTPException(422, "Username must contain at least 3 characters.")
+        if any(character.isspace() for character in username):
+            raise HTTPException(422, "Username cannot contain spaces.")
+        duplicate = session.exec(
+            select(User).where(
+                func.lower(User.username) == username.lower(),
+                User.id != user.id,
+            )
+        ).first()
+        if duplicate is not None:
+            raise HTTPException(409, "That username is already in use.")
+        if username != user.username:
+            changed_username = {"old": user.username, "new": username}
+            user.username = username
     profile = session.get(FarmerProfile, user.id)
     if profile is None:
         profile = FarmerProfile(user_id=user.id)
@@ -82,6 +113,12 @@ def update_profile(data: ProfileUpdate, user: User = Depends(current_user),
     profile.farm_location = data.farm_location
     session.add(user)
     session.add(profile)
+    if changed_username is not None:
+        session.add(AuditEvent(
+            user_id=user.id,
+            event_type="username_changed",
+            details=json.dumps(changed_username),
+        ))
     session.commit()
     session.refresh(user)
     session.refresh(profile)
@@ -100,5 +137,44 @@ def change_password(data: PasswordUpdate, user: User = Depends(current_user),
         raise HTTPException(422, "The new password cannot contain only spaces.")
     user.password_hash = auth.password_hasher.hash(data.new_password)
     session.add(user)
+    session.add(AuditEvent(
+        user_id=user.id,
+        event_type="password_changed",
+        details="Password changed from the profile settings.",
+    ))
     session.commit()
     return {"message": "Password updated successfully."}
+
+
+@router.delete("/account")
+def delete_own_account(
+    data: AccountDeleteRequest,
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+):
+    user = session.exec(
+        select(User).where(User.id == user.id).with_for_update()
+    ).one()
+    if not auth.password_hasher.verify(data.current_password, user.password_hash):
+        raise HTTPException(status_code=400, detail="Current password is incorrect.")
+    if user.role.strip().lower() == "admin":
+        admin_count = session.exec(
+            select(func.count(User.id)).where(
+                func.lower(func.trim(User.role)) == "admin"
+            )
+        ).one()
+        if admin_count <= 1:
+            raise HTTPException(
+                status_code=409,
+                detail="The last administrator cannot delete their own account.",
+            )
+
+    uploaded_paths = delete_user_records(session, user)
+    session.add(AuditEvent(
+        user_id=None,
+        event_type="account_deleted",
+        details="Self-service account deletion completed.",
+    ))
+    session.commit()
+    remove_uploaded_files(uploaded_paths)
+    return {"deleted": True}

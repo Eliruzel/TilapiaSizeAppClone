@@ -1,4 +1,3 @@
-
 # FastAPI - Backend API framework
 fastapi
 
@@ -22,3 +21,9 @@ PyJWT
 
 # Email-validator - Validates email addresses
 email-validator
+
+# YOLO inference for testing uploaded website images.
+ultralytics
+
+# OpenCV calibration, including the ArUco marker module used for per-image scale.
+opencv-contrib-python

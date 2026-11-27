@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import './mobile/screens/guest/landing_screen.dart';
-import './screens/farmer/farmer_dashboard.dart';
+import './mobile/screens/farmer/farmer_dashboard.dart';
 import './theme/mobile_theme.dart';
 import './theme/web_theme.dart';
 
@@ -33,7 +33,7 @@ class TilapiaSizeApp extends StatelessWidget {
       home: isNativeMobile
           ? restoredAccount == null
                 ? const LoginScreen()
-                : FarmerDashboard(account: restoredAccount!)
+                : MobileFarmerDashboard(account: restoredAccount!)
           : kIsWeb && restoredAccount != null
           ? WebFarmerDashboard(account: restoredAccount!)
           : const LandingScreen(),

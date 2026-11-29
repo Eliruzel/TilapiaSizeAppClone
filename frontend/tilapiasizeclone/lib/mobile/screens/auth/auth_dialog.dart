@@ -243,7 +243,7 @@ class _AuthDialogState extends State<AuthDialog> {
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          backgroundColor: const Color(0xFF103A3D),
+          backgroundColor: WebColors.surface,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
           ),
@@ -265,7 +265,7 @@ class _AuthDialogState extends State<AuthDialog> {
           content: Text(
             message,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Color(0xFFCEE0DE)),
+            style: const TextStyle(color: WebColors.muted),
           ),
           actions: [
             SizedBox(
@@ -275,14 +275,8 @@ class _AuthDialogState extends State<AuthDialog> {
                   Navigator.of(dialogContext).pop();
                 },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: _isMobilePlatform
-                      ? _registerNavy
-                      : kIsWeb
-                      ? WebColors.accent
-                      : AppColors.mint,
-                  foregroundColor: _isMobilePlatform || kIsWeb
-                      ? Colors.white
-                      : AppColors.background,
+                  backgroundColor: WebColors.accent,
+                  foregroundColor: WebColors.background,
                 ),
                 child: const Text('OK'),
               ),
@@ -470,7 +464,7 @@ class _AuthDialogState extends State<AuthDialog> {
         'Email Verified',
         'Your TilapiaSize account has been created successfully!',
         Icons.check_circle_outline,
-        Colors.greenAccent,
+        WebColors.accent,
       );
 
       if (!mounted) return;
@@ -706,7 +700,7 @@ class _AuthDialogState extends State<AuthDialog> {
             : 'Your password has been changed successfully. '
                   'You can now log in using your new password.',
         Icons.check_circle_outline,
-        Colors.greenAccent,
+        WebColors.accent,
       );
 
       if (!mounted) return;

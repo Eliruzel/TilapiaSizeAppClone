@@ -256,6 +256,7 @@ class ApiService {
   }
 
   static Future<Map<String, dynamic>> analyzeBatchImage({
+    bool live = false,
     required int batchId,
     required Uint8List imageBytes,
   }) async {
@@ -264,7 +265,8 @@ class ApiService {
     final client = http.Client();
     late http.Response response;
     try {
-      final uri = Uri.parse('$baseUrl/batches/$batchId/images');
+      final endpoint = live ? 'live-frames' : 'images';
+      final uri = Uri.parse('$baseUrl/batches/$batchId/$endpoint');
       response = await client
           .post(
             uri,

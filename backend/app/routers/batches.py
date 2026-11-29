@@ -4,7 +4,7 @@ from io import BytesIO
 from pathlib import Path
 from uuid import uuid4
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, Response, status
 from fastapi.responses import FileResponse
 from PIL import Image, ImageOps, UnidentifiedImageError
 from pydantic import BaseModel, Field
@@ -106,9 +106,11 @@ def _batch_payload(batch: Batch, session: Session) -> dict:
 
 @router.get("")
 def list_batches(
+    response: Response,
     user: User = Depends(current_user),
     session: Session = Depends(get_session),
 ):
+    response.headers["Cache-Control"] = "private, no-store"
     batches = session.exec(
         select(Batch)
         .where(Batch.user_id == user.id)
@@ -560,8 +562,10 @@ def delete_batch(
     return {"deleted": True, "batch_id": batch_id}
 
 
+@router.post("/{batch_id}/live-frames")
 @router.post("/{batch_id}/images", status_code=status.HTTP_201_CREATED)
 def analyze_and_save_image(
+    request: Request,
     batch_id: int,
     image_bytes: bytes = Body(..., media_type="application/octet-stream"),
     reference_length_cm: float | None = Query(default=None, gt=0, le=100),
@@ -618,7 +622,10 @@ def analyze_and_save_image(
                 detail="Use the fixed 10 cm calibration segment at the same camera height as the fish.",
             )
 
-    detection = analyze_image(image_bytes, calibration)
+    live = request.url.path.rstrip("/").endswith("/live-frames")
+    detection = analyze_image(image_bytes, calibration, live=live)
+    if live and not detection["detections"]:
+        return {"saved": False, "batch_id": batch.id, "count": 0, "detections": []}
     user_dir = UPLOAD_ROOT / str(user.id) / str(batch.id)
     user_dir.mkdir(parents=True, exist_ok=True)
     image_path = user_dir / f"{uuid4().hex}.jpg"

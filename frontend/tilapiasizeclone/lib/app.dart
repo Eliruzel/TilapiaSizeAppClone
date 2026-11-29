@@ -26,6 +26,13 @@ class TilapiaSizeApp extends StatelessWidget {
       title: 'TilapiaSize',
       debugShowCheckedModeBanner: false,
 
+      builder: (context, child) => isNativeMobile
+          ? ColoredBox(
+              color: const Color(0xFF071A4D),
+              child: SafeArea(top: false, left: false, right: false, child: child!),
+            )
+          : child!,
+
       // Main app theme.
       theme: isNativeMobile ? MobileTheme.data : WebTheme.data,
 

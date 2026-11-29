@@ -8,12 +8,12 @@ class MobileBottomNav extends StatelessWidget {
     super.key,
     required this.currentIndex,
     required this.onDestinationSelected,
-    required this.onAddPressed,
+    required this.onCameraPressed,
   });
 
   final int currentIndex;
   final ValueChanged<int> onDestinationSelected;
-  final VoidCallback onAddPressed;
+  final VoidCallback onCameraPressed;
 
   static const _navy = MobileColors.surface;
   static const _muted = Color(0xFF9CB2DF);
@@ -59,7 +59,7 @@ class MobileBottomNav extends StatelessWidget {
               shadowColor: Colors.black45,
               child: InkWell(
                 customBorder: const CircleBorder(),
-                onTap: onAddPressed,
+                onTap: onCameraPressed,
                 child: Container(
                   width: 60,
                   height: 60,
@@ -72,7 +72,7 @@ class MobileBottomNav extends StatelessWidget {
                       colors: [Color(0xFF3CC6D3), Color(0xFF1F8FA0)],
                     ),
                   ),
-                  child: const Icon(Icons.add, size: 30, color: Colors.white),
+                  child: const Icon(Icons.camera_alt, semanticLabel: 'Open live camera', size: 30, color: Colors.white),
                 ),
               ),
             ),

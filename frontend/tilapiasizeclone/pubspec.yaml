@@ -17,6 +17,7 @@ dependencies:
   http: ^1.6.0
   flutter_secure_storage: ^11.2.0
   ultralytics_yolo: 0.7.2
+  image_picker: ^1.2.4
 
 # Packages used during development.
 dev_dependencies:

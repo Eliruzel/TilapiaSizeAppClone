@@ -1,26 +1,22 @@
-import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
 import '../auth/login.dart';
-import '../auth/auth_dialog.dart';
+import '../../../website/screens/dashboard_screen.dart';
+import '../../../website/screens/admin_panel_screen.dart';
+import '../../../website/screens/profile_screen.dart';
+import '../../../website/screens/my_batches_screen.dart';
+import '../../../website/services/image_selection.dart';
 import '../../../services/api_service.dart';
-import '../../../shared/widgets/page_entrance.dart';
-import './profile_form.dart';
-import './dashboard_screen.dart';
 import './history_screen.dart';
-import './my_batches_screen.dart';
-import './profile_screen.dart';
 import './camera_capture_screen.dart';
 import '../../widgets/mobile_bottom_nav.dart';
 import '../../../theme/mobile_colors.dart';
 
 const _mobileBg = MobileColors.background;
 const _mobileSurface = MobileColors.surface;
-const _mobileCard = MobileColors.card;
-const _mobileAccent = MobileColors.accent;
-const _mobileMuted = MobileColors.muted;
 
 /// Mobile screens with connected profile and UI-only grading workflows.
 class MobileFarmerDashboard extends StatefulWidget {
@@ -33,90 +29,46 @@ class MobileFarmerDashboard extends StatefulWidget {
 
 typedef MobileFarmerShell = MobileFarmerDashboard;
 
-class _MobileFarmerDashboardState extends State<MobileFarmerDashboard> {
+class _MobileFarmerDashboardState extends State<MobileFarmerDashboard> with WidgetsBindingObserver {
   int _tab = 0;
   late Map<String, dynamic> _account = Map.of(widget.account);
-  bool _profileLoading = false;
-  String? _profileError;
-  OverlayEntry? _notice;
-  Timer? _noticeTimer;
-  Uint8List? _capturedPhotoBytes;
+  PickedWebImage? _initialImage;
+  int _batchRevision = 0;
+  int _profileRequest = 0;
 
-  Future<void> _loadProfile() async {
-    if (_profileLoading || !ApiService.hasSession) return;
-    setState(() {
-      _profileLoading = true;
-      _profileError = null;
-    });
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _refreshHeader();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refreshHeader();
+  }
+
+  Future<void> _refreshHeader() async {
+    if (!ApiService.hasSession) return;
+    final request = ++_profileRequest;
     try {
-      final data = await ApiService.getProfile();
-      if (mounted) setState(() => _account = data);
-    } on ApiException catch (error) {
-      if (mounted) setState(() => _profileError = error.message);
+      final latest = await ApiService.getProfile();
+      if (mounted && request == _profileRequest) _updateAccount(latest);
     } catch (_) {
-      if (mounted) {
-        setState(
-          () => _profileError =
-              'Cannot load your profile. Check your connection and retry.',
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _profileLoading = false);
+      // Keep the signed-in identity while offline.
     }
   }
 
-  void _showSuccess(String message) {
-    _noticeTimer?.cancel();
-    _notice?.remove();
-    _notice = OverlayEntry(
-      builder: (context) => Positioned(
-        top: MediaQuery.paddingOf(context).top + 12,
-        left: 16,
-        right: 16,
-        child: Material(
-          color: _mobileCard,
-          elevation: 8,
-          borderRadius: BorderRadius.circular(16),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                const Icon(Icons.check_circle_outline, color: _mobileAccent),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    message,
-                    style: const TextStyle(color: Colors.white),
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Dismiss',
-                  onPressed: () {
-                    _noticeTimer?.cancel();
-                    _notice?.remove();
-                    _notice = null;
-                  },
-                  icon: const Icon(Icons.close, color: _mobileMuted),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-    Overlay.of(context).insert(_notice!);
-    _noticeTimer = Timer(const Duration(seconds: 4), () {
-      _notice?.remove();
-      _notice = null;
-    });
+  void _updateAccount(Map<String, dynamic> value) {
+    _profileRequest++;
+    setState(() => _account = {..._account, ...value});
   }
 
   static const _titles = ['Dashboard', 'My Batches', 'History', 'Profile'];
 
   @override
   void dispose() {
-    _noticeTimer?.cancel();
-    _notice?.remove();
+    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
@@ -124,18 +76,20 @@ class _MobileFarmerDashboardState extends State<MobileFarmerDashboard> {
     if (_tab == index) return;
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() => _tab = index);
-    if (index == 3) _loadProfile();
+    _initialImage = null;
   }
 
   @override
   Widget build(BuildContext context) {
+    final username = _account['username']?.toString().trim() ?? '';
+    final avatar = _account['avatar_image'] as String?;
     return Scaffold(
       backgroundColor: _mobileBg,
       resizeToAvoidBottomInset: true,
       bottomNavigationBar: MobileBottomNav(
         currentIndex: _tab,
         onDestinationSelected: _select,
-        onAddPressed: _openCreateMenu,
+        onCameraPressed: _camera,
       ),
       body: Container(
         decoration: const BoxDecoration(
@@ -172,6 +126,7 @@ class _MobileFarmerDashboardState extends State<MobileFarmerDashboard> {
                     Expanded(
                       child: Text(
                         _titles[_tab],
+                        maxLines: 1, overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 20,
@@ -179,19 +134,35 @@ class _MobileFarmerDashboardState extends State<MobileFarmerDashboard> {
                         ),
                       ),
                     ),
-                    IconButton(
-                      tooltip: 'Profile',
-                      onPressed: () => _select(3),
-                      icon: Container(
-                        width: 42,
-                        height: 42,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white54, width: 2),
-                        ),
-                        child: const Icon(
-                          Icons.person_outline,
-                          color: Colors.white,
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          onPressed: () => _select(3),
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.only(left: 6),
+                            minimumSize: const Size(48, 48),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  username.isEmpty ? (_account['full_name']?.toString() ?? 'Profile') : username,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(color: Colors.white),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              CircleAvatar(
+                                radius: 20,
+                                backgroundColor: _mobileSurface,
+                                backgroundImage: avatar == null || avatar.isEmpty ? null : MemoryImage(base64Decode(avatar)),
+                                child: avatar == null || avatar.isEmpty ? const Icon(Icons.person_outline, color: Colors.white) : null,
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -201,26 +172,29 @@ class _MobileFarmerDashboardState extends State<MobileFarmerDashboard> {
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-                  child: PageEntrance(
-                    key: ValueKey('mobile-tab-$_tab'),
-                    showLogoLoader: true,
-                    loaderColor: _mobileAccent,
-                    loaderBackgroundColor: _mobileBg,
+                  child: AnimatedSwitcher(
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 180),
+                    switchInCurve: Curves.easeOut,
+                    switchOutCurve: Curves.easeIn,
                     child: switch (_tab) {
-                      0 => MobileDashboardScreen(
-                        onSeeAllBatches: () => _select(1),
+                      0 => SizedBox.expand(
+                        child: WebDashboardScreen(
+                          inspectionOnly: true,
+                          batchRevision: _batchRevision,
+                          initialImage: _initialImage,
+                          onSeeAll: () => _select(1),
+                        ),
                       ),
-                      1 => const MobileMyBatchesScreen(),
+                      1 => const WebMyBatchesScreen(),
                       2 => const MobileHistoryScreen(),
-                      _ => MobileProfileScreen(
+                      _ => WebProfileScreen(
                         account: _account,
-                        isLoading: _profileLoading,
-                        error: _profileError,
-                        onRetry: _loadProfile,
-                        onEditProfile: _editProfile,
-                        onChangePassword: _changePassword,
+                        onUpdated: _updateAccount,
                         onLogout: _logout,
-                        onProfilePhotoTap: _profilePhotoUnavailable,
+                        onAccountDeleted: _returnToLogin,
+                        onOpenAdmin: _openAdmin,
                       ),
                     },
                   ),
@@ -233,155 +207,35 @@ class _MobileFarmerDashboardState extends State<MobileFarmerDashboard> {
     );
   }
 
-  void _profilePhotoUnavailable() => ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
-      const SnackBar(
-        content: Text('Profile photo updates are not connected yet.'),
+  void _openAdmin() {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => Scaffold(
+        backgroundColor: _mobileBg,
+        appBar: AppBar(
+          title: const Text('Admin Panel'),
+          backgroundColor: _mobileBg,
+          foregroundColor: Colors.white,
+        ),
+        body: const SafeArea(
+          child: Padding(padding: EdgeInsets.all(12), child: WebAdminPanelScreen()),
+        ),
       ),
-    );
-
-  void _openCreateMenu() => _sheet('Start grading', [
-    _caption('Choose how you want to add tilapia images.'),
-    const SizedBox(height: 18),
-    _button('Upload Images', Icons.file_upload_outlined, () {
-      Navigator.of(context).pop();
-      Future<void>.delayed(const Duration(milliseconds: 250), () {
-        if (mounted) _upload();
-      });
-    }),
-    const SizedBox(height: 10),
-    _button('Live Camera', Icons.camera_alt_outlined, () {
-      Navigator.of(context).pop();
-      Future<void>.delayed(const Duration(milliseconds: 250), () {
-        if (mounted) _camera();
-      });
-    }, filled: false),
-  ]);
-
-  void _upload() => _sheet('Upload Images', [
-    _caption('Select tilapia photos to begin grading.'),
-    const SizedBox(height: 24),
-    if (_capturedPhotoBytes == null)
-      _empty(
-        Icons.add_photo_alternate_outlined,
-        'No images selected',
-        'Capture a photo with Live Camera or choose an image from your gallery.',
-      )
-    else
-      _capturedPhotoCard(),
-    const SizedBox(height: 20),
-    _button('Choose Images', Icons.photo_library_outlined, null, filled: false),
-    const SizedBox(height: 12),
-    _button('Analyze Images', Icons.auto_awesome_outlined, null),
-    const SizedBox(height: 12),
-    _caption(
-      'Analysis will be available when the trained grading model is connected. No results are generated yet.',
-    ),
-  ]);
+    ));
+  }
 
   Future<void> _camera() async {
     final bytes = await Navigator.of(context).push<Uint8List>(
       MaterialPageRoute<Uint8List>(builder: (_) => const CameraCaptureScreen()),
     );
-    if (bytes == null || !mounted) return;
-    setState(() => _capturedPhotoBytes = bytes);
-    _showSuccess('Photo captured with the Tilapia detection overlay.');
-  }
-
-  Widget _capturedPhotoCard() => Container(
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(
-      color: _mobileCard,
-      borderRadius: BorderRadius.circular(20),
-      border: Border.all(color: Colors.white24),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(14),
-          child: Image.memory(
-            _capturedPhotoBytes!,
-            height: 210,
-            fit: BoxFit.contain,
-            errorBuilder: (_, _, _) => const SizedBox(
-              height: 210,
-              child: Center(
-                child: Icon(Icons.broken_image_outlined, color: Colors.white70),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            const Expanded(
-              child: Text(
-                'Captured photo',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-            TextButton.icon(
-              onPressed: () => setState(() => _capturedPhotoBytes = null),
-              icon: const Icon(Icons.delete_outline, size: 18),
-              label: const Text('Remove'),
-            ),
-          ],
-        ),
-      ],
-    ),
-  );
-
-  Future<void> _editProfile() => _openProfileForm(password: false);
-  Future<void> _changePassword() => _openProfileForm(password: true);
-
-  Future<void> _openProfileForm({required bool password}) async {
-    if (!ApiService.hasSession) {
-      setState(
-        () => _profileError = 'Please log in again to update your profile.',
-      );
-      return;
-    }
-    final result = await showModalBottomSheet<Map<String, dynamic>>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      isDismissible: false,
-      enableDrag: false,
-      backgroundColor: _mobileSurface,
-      builder: (_) => ProfileForm(profile: _account, passwordMode: password),
-    );
     if (!mounted) return;
-    if (result?['reset_password'] == true) {
-      final reset = await showDialog<bool>(
-        context: context,
-        barrierDismissible: false,
-        builder: (_) => AuthDialog(
-          resetFromProfile: true,
-          email: _account['email']?.toString() ?? '',
-        ),
-      );
-      if (!mounted) return;
-      if (reset == true) _showSuccess('Password updated successfully.');
-      return;
-    }
-    if (result != null) {
-      if (!password) setState(() => _account = result);
-      _showSuccess(
-        password
-            ? 'Password updated successfully.'
-            : 'Profile updated successfully.',
-      );
-    } else if (!ApiService.hasSession) {
-      setState(
-        () => _profileError = 'Your session has expired. Please log in again.',
-      );
-    }
+    setState(() => _batchRevision++);
+    if (bytes != null) _inspect(PickedWebImage(name: 'Camera photo.jpg', bytes: bytes));
   }
+
+  void _inspect(PickedWebImage image) => setState(() {
+    _tab = 0;
+    _initialImage = image;
+  });
 
   Future<void> _logout() async {
     final confirmed = await showDialog<bool>(
@@ -403,6 +257,10 @@ class _MobileFarmerDashboardState extends State<MobileFarmerDashboard> {
       ),
     );
     if (!mounted || confirmed != true) return;
+    await _returnToLogin();
+  }
+
+  Future<void> _returnToLogin() async {
     await ApiService.clearSession();
     if (!mounted) return;
     Navigator.of(context).pushAndRemoveUntil(
@@ -410,124 +268,4 @@ class _MobileFarmerDashboardState extends State<MobileFarmerDashboard> {
       (_) => false,
     );
   }
-
-  Future<void> _sheet(String title, List<Widget> children) =>
-      showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        useSafeArea: true,
-        backgroundColor: _mobileSurface,
-        showDragHandle: true,
-        builder: (sheetContext) => Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
-          ),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.sizeOf(sheetContext).height * .85,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: Row(
-                    children: [
-                      Expanded(child: _title(title)),
-                      IconButton(
-                        tooltip: 'Close',
-                        onPressed: () => Navigator.pop(sheetContext),
-                        icon: const Icon(Icons.close, color: _mobileMuted),
-                      ),
-                    ],
-                  ),
-                ),
-                Flexible(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: children,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-
-  Widget _empty(IconData icon, String title, String message) => _card(
-    child: Padding(
-      padding: const EdgeInsets.symmetric(vertical: 16),
-      child: Column(
-        children: [
-          Icon(icon, color: _mobileAccent, size: 38),
-          const SizedBox(height: 14),
-          _title(title, size: 17),
-          const SizedBox(height: 8),
-          _caption(message, center: true),
-        ],
-      ),
-    ),
-  );
-
-  Widget _card({required Widget child, double padding = 16}) => Container(
-    width: double.infinity,
-    padding: EdgeInsets.all(padding),
-    decoration: BoxDecoration(
-      color: Colors.white.withValues(alpha: .10),
-      borderRadius: BorderRadius.circular(20),
-      border: Border.all(color: Colors.white.withValues(alpha: .14)),
-    ),
-    child: child,
-  );
-
-  Widget _title(String text, {double size = 21}) => Text(
-    text,
-    style: TextStyle(
-      color: Colors.white,
-      fontWeight: FontWeight.w700,
-      fontSize: size,
-    ),
-  );
-
-  Widget _caption(String text, {bool center = false}) => Text(
-    text,
-    textAlign: center ? TextAlign.center : TextAlign.start,
-    style: const TextStyle(color: _mobileMuted, fontSize: 13, height: 1.35),
-  );
-
-  Widget _button(
-    String text,
-    IconData icon,
-    VoidCallback? onPressed, {
-    bool filled = true,
-  }) => TextButton(
-    onPressed: onPressed,
-    style: TextButton.styleFrom(
-      backgroundColor: filled ? _mobileAccent : Colors.transparent,
-      foregroundColor: filled ? _mobileBg : _mobileAccent,
-      disabledBackgroundColor: _mobileCard,
-      disabledForegroundColor: _mobileMuted.withValues(alpha: .5),
-      minimumSize: const Size(0, 48),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-      side: filled ? BorderSide.none : const BorderSide(color: _mobileAccent),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-    ),
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Icon(icon, size: 20),
-        const SizedBox(width: 6),
-        Flexible(
-          child: Text(
-            text,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-          ),
-        ),
-      ],
-    ),
-  );
 }

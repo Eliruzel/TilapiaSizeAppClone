@@ -68,7 +68,18 @@ def list_registered_users(
             lengths.append(float(length))
             widths.append(float(width))
 
+    logins = session.exec(
+        select(User, AuditEvent.created_at)
+        .join(AuditEvent, AuditEvent.user_id == User.id)
+        .where(AuditEvent.event_type == "login_success")
+        .order_by(AuditEvent.created_at.desc(), AuditEvent.id.desc())
+        .limit(50)
+    ).all()
     return {
+        "recent_logins": [
+            {"account": account.username or account.email, "created_at": timestamp}
+            for account, timestamp in logins
+        ],
         "count": len(users),
         "current_admin_id": user.id,
         "summary": {

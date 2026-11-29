@@ -1,5 +1,6 @@
-
 import 'package:flutter/material.dart';
+
+import '../../theme/web_colors.dart';
 
 class ConnectionErrorDialog extends StatelessWidget {
   const ConnectionErrorDialog({super.key});
@@ -29,10 +30,10 @@ class ConnectionErrorDialog extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.all(28),
           decoration: BoxDecoration(
-            color: const Color(0xFF103A3D),
+            color: WebColors.surface,
             borderRadius: BorderRadius.circular(22),
             border: Border.all(
-              color: const Color(0xFF286366),
+              color: WebColors.card,
               width: 1,
             ),
             boxShadow: [
@@ -51,14 +52,14 @@ class ConnectionErrorDialog extends StatelessWidget {
                 width: 72,
                 height: 72,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF71383C)
+                  color: WebColors.review
                       .withValues(alpha: 0.35),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: const Icon(
                   Icons.dns_outlined,
                   size: 36,
-                  color: Color(0xFFFF8C86),
+                  color: WebColors.review,
                 ),
               ),
 
@@ -83,7 +84,7 @@ class ConnectionErrorDialog extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 14,
                   height: 1.6,
-                  color: Color(0xFFCEE0DE),
+                  color: WebColors.muted,
                 ),
               ),
 
@@ -96,7 +97,7 @@ class ConnectionErrorDialog extends StatelessWidget {
                   vertical: 12,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF19484B),
+                  color: WebColors.background,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Text(
@@ -104,7 +105,7 @@ class ConnectionErrorDialog extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 12,
-                    color: Color(0xFFB5CFCD),
+                    color: WebColors.muted,
                   ),
                 ),
               ),
@@ -119,8 +120,8 @@ class ConnectionErrorDialog extends StatelessWidget {
                     Navigator.of(context).pop();
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF22B8A5),
-                    foregroundColor: const Color(0xFF062F32),
+                    backgroundColor: WebColors.accent,
+                    foregroundColor: WebColors.background,
                     elevation: 0,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),

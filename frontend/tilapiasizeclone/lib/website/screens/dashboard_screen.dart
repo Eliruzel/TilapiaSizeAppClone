@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
 
 import '../../services/api_service.dart';
+import '../../shared/widgets/batch_name_dialog.dart';
 import '../../theme/web_colors.dart';
 import '../services/image_picker.dart';
 import '../services/image_selection.dart';
 
 class WebDashboardScreen extends StatefulWidget {
-  const WebDashboardScreen({super.key, required this.onSeeAll});
+  const WebDashboardScreen({super.key, required this.onSeeAll, this.initialImage, this.inspectionOnly = false, this.batchRevision = 0});
+
+  final PickedWebImage? initialImage;
+  final bool inspectionOnly;
+  final int batchRevision;
 
   final VoidCallback onSeeAll;
 
@@ -53,7 +58,23 @@ class _WebDashboardScreenState extends State<WebDashboardScreen> {
       _selectImage(() => selection);
     });
     _loadBatches();
-    _loadResultHistory();
+    if (!widget.inspectionOnly) _loadResultHistory();
+    final initial = widget.initialImage;
+    if (initial != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _selectImage(() async => initial);
+      });
+    }
+  }
+
+  @override
+  void didUpdateWidget(WebDashboardScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final captured = widget.initialImage;
+    if (captured != null && captured != oldWidget.initialImage) {
+      _selectImage(() async => captured);
+    }
+    if (widget.batchRevision != oldWidget.batchRevision) _loadBatches();
   }
 
   Future<void> _loadResultHistory() async {
@@ -115,9 +136,11 @@ class _WebDashboardScreenState extends State<WebDashboardScreen> {
   Future<void> _saveMeasuredImage() async {
     final image = _image;
     if (image == null || !_measurementReady || _saving) return;
+    final List<Map<String, dynamic>> activeBatches;
     try {
       final batches = await ApiService.listBatches();
       if (!mounted) return;
+      activeBatches = batches.where((batch) => batch['status'] != 'completed').toList();
       setState(() => _batches = batches);
     } on ApiException catch (error) {
       if (mounted) _showMessage(error.message);
@@ -126,10 +149,7 @@ class _WebDashboardScreenState extends State<WebDashboardScreen> {
       if (mounted) _showMessage('Could not reach the database service.');
       return;
     }
-    final activeBatches = _batches
-        .where((batch) => batch['status'] != 'completed')
-        .toList(growable: false);
-    final selected = await showDialog<int>(
+    final selected = activeBatches.isEmpty ? -1 : await showDialog<int>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         scrollable: true,
@@ -166,8 +186,8 @@ class _WebDashboardScreenState extends State<WebDashboardScreen> {
                 ]),
               ),
               const SizedBox(height: 18),
-              Text(activeBatches.isEmpty ? 'Create your first batch to save this inspection.' : 'Choose a batch to save this inspection.',
-                  style: const TextStyle(color: WebColors.muted)),
+              const Text('Choose a batch to save this inspection.',
+                  style: TextStyle(color: WebColors.muted)),
               for (final batch in activeBatches)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
@@ -204,7 +224,7 @@ class _WebDashboardScreenState extends State<WebDashboardScreen> {
 
     var batchId = selected;
     if (selected == -1) {
-      final name = await _askForBatchName();
+      final name = await askForBatchName(context);
       if (name == null || !mounted) return;
       try {
         final batch = await ApiService.createBatch(name: name);
@@ -241,75 +261,7 @@ class _WebDashboardScreenState extends State<WebDashboardScreen> {
     }
   }
 
-  Future<String?> _askForBatchName() {
-    var name = '';
-    return showDialog<String>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, update) => AlertDialog(
-          scrollable: true,
-          backgroundColor: WebColors.background,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-            side: const BorderSide(color: Colors.white24),
-          ),
-          title: const Row(children: [
-            Icon(Icons.create_new_folder_outlined, color: WebColors.accent),
-            SizedBox(width: 12),
-            Expanded(child: Text('Create a new batch', style: TextStyle(color: Colors.white))),
-          ]),
-          content: SizedBox(
-            width: 420,
-            child: TextField(
-              autofocus: true,
-              maxLength: 160,
-              textInputAction: TextInputAction.done,
-              style: const TextStyle(color: Colors.white),
-              cursorColor: WebColors.accent,
-              decoration: InputDecoration(
-                labelText: 'Batch name',
-                hintText: 'e.g. Pond 2 morning harvest',
-                labelStyle: const TextStyle(color: WebColors.muted),
-                hintStyle: const TextStyle(color: WebColors.muted),
-                counterStyle: const TextStyle(color: WebColors.muted),
-                filled: true,
-                fillColor: Colors.white.withValues(alpha: .06),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: Colors.white24),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: WebColors.accent, width: 2),
-                ),
-              ),
-              onChanged: (value) => update(() => name = value.trim()),
-              onSubmitted: (value) {
-                if (value.trim().isNotEmpty) Navigator.pop(dialogContext, value.trim());
-              },
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Cancel', style: TextStyle(color: WebColors.muted)),
-            ),
-            FilledButton.icon(
-              onPressed: name.isEmpty ? null : () => Navigator.pop(dialogContext, name),
-              style: FilledButton.styleFrom(
-                backgroundColor: WebColors.accent,
-                foregroundColor: WebColors.background,
-                disabledForegroundColor: WebColors.muted,
-                disabledBackgroundColor: Colors.white12,
-              ),
-              icon: const Icon(Icons.save_outlined, size: 18),
-              label: const Text('Create and save'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+
 
   void _showMessage(String message) => ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
@@ -373,7 +325,7 @@ class _WebDashboardScreenState extends State<WebDashboardScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _summary(compact),
-            const SizedBox(height: 22),
+            SizedBox(height: widget.inspectionOnly ? 16 : 22),
             if (constraints.maxWidth >= 820)
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -537,8 +489,8 @@ class _WebDashboardScreenState extends State<WebDashboardScreen> {
                             ),
                           ),
                           const SizedBox(height: 5),
-                          const Text(
-                            'Drag a tilapia photo here or click to browse',
+                          Text(
+                            widget.inspectionOnly ? 'Tap to choose a tilapia photo' : 'Drag a tilapia photo here or click to browse',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               color: WebColors.muted,
@@ -762,6 +714,7 @@ class _WebDashboardScreenState extends State<WebDashboardScreen> {
               Text(
                 switch (calibrationSource) {
                   'fixed_camera_30cm_432' => 'Scale assumes a 30 cm camera height and the calibrated 432 × 432 framing.',
+                  'fixed_camera_30cm_portrait' => 'Scale assumes a 30 cm camera height and the calibrated 2976 × 3968 framing.',
                   'aruco_marker' => 'Scale measured from the marker in this photo.',
                   'image_reference' => 'Scale measured from the ruler in this photo.',
                   _ => 'Estimated using the default camera scale.',
@@ -852,6 +805,13 @@ class _WebDashboardScreenState extends State<WebDashboardScreen> {
   Widget _summary(bool compact) {
     final active = _batches.where((batch) => batch['status'] != 'completed').length;
     final complete = _batches.where((batch) => batch['status'] == 'completed').length;
+    if (widget.inspectionOnly) {
+      return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(child: _summaryCard('Active', '$active', 'Active batches', Icons.layers_outlined, WebColors.accent)),
+        const SizedBox(width: 12),
+        Expanded(child: _summaryCard('Completed', '$complete', 'Completed batches', Icons.check_circle_outline, WebColors.completed)),
+      ]);
+    }
     final lengths = _resultHistory.map((item) => item['length_cm']).whereType<num>().toList();
     final widths = _resultHistory.map((item) => item['width_cm']).whereType<num>().toList();
     final confidence = _resultHistory.map((item) => item['confidence']).whereType<num>().toList();
@@ -864,8 +824,8 @@ class _WebDashboardScreenState extends State<WebDashboardScreen> {
       final cards = [
         _summaryCard('Total Active', '$active', 'Active batches', Icons.monitor_heart_outlined, WebColors.accent),
         _summaryCard('Total Completed', '$complete', 'Completed batches', Icons.check_circle_outline, WebColors.completed),
-        _summaryCard('Avg. Size', avgLength == null || avgWidth == null ? '—' : '${avgLength.toStringAsFixed(1)} × ${avgWidth.toStringAsFixed(1)} cm', '${_resultHistory.length} saved scans', Icons.straighten, WebColors.accent),
-        _summaryCard('Avg. Confidence', avgConfidence == null ? '—' : '${(avgConfidence * 100).toStringAsFixed(1)}%', 'Across saved scans', Icons.track_changes_outlined, WebColors.accent),
+        if (!widget.inspectionOnly) _summaryCard('Avg. Size', avgLength == null || avgWidth == null ? '—' : '${avgLength.toStringAsFixed(1)} × ${avgWidth.toStringAsFixed(1)} cm', '${_resultHistory.length} saved scans', Icons.straighten, WebColors.accent),
+        if (!widget.inspectionOnly) _summaryCard('Avg. Confidence', avgConfidence == null ? '—' : '${(avgConfidence * 100).toStringAsFixed(1)}%', 'Across saved scans', Icons.track_changes_outlined, WebColors.accent),
       ];
       return GridView.count(
         crossAxisCount: columns,

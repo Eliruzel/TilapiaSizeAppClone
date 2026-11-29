@@ -418,6 +418,8 @@ def login_user(
         )
 
     access_token = create_access_token(user.id)
+    session.add(AuditEvent(user_id=user.id, event_type="login_success"))
+    session.commit()
 
     return {
         "message": "Login successful.",

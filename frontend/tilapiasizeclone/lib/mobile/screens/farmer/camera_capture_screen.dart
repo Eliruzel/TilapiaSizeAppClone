@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:ultralytics_yolo/ultralytics_yolo.dart';
 
 import '../../../theme/mobile_colors.dart';
+import '../../../services/api_service.dart';
+import '../../../shared/widgets/batch_name_dialog.dart';
 
 /// Live rear-camera capture. If the exported model is present, YOLO runs on
 /// the live preview; otherwise the camera and torch still work for capture.
@@ -32,10 +34,128 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen>
   bool _capturing = false;
   bool _torchEnabled = false;
 
+  bool _liveMode = false;
+  bool _choosingBatch = false;
+  bool _running = false;
+  bool _savingFrame = false;
+  bool _armed = true;
+  DateTime? _emptySince;
+  Rect? _previousBox;
+  DateTime? _lastSeen;
+  DateTime? _firstSeen;
+  int _hits = 0;
+
+  void _resetCandidate() {
+    _previousBox = null;
+    _lastSeen = null;
+    _firstSeen = null;
+    _hits = 0;
+  }
+  int _session = 0;
+  int _seconds = 0;
+  int _saved = 0;
+  Timer? _timer;
+  Map<String, dynamic>? _batch;
+
+  void _stopLive() {
+    _timer?.cancel();
+    _session++;
+    _resetCandidate();
+    _running = false;
+    _seconds = 0;
+    _emptySince = null;
+  }
+
+  Future<void> _chooseBatch() async {
+    setState(() => _choosingBatch = true);
+    try {
+      final batches = await ApiService.listBatches();
+      if (!mounted) return;
+      final active = batches.where((batch) => batch['status'] != 'completed').toList();
+      final chosen = active.isEmpty ? <String, dynamic>{} : await showDialog<Map<String, dynamic>>(
+        context: context,
+        builder: (dialog) => SimpleDialog(
+          backgroundColor: MobileColors.background,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: const BorderSide(color: Colors.white24),
+          ),
+          title: const Text('Choose a live batch', style: TextStyle(color: Colors.white)),
+          contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          children: [
+            for (final batch in active)
+              ListTile(
+                textColor: Colors.white,
+                iconColor: MobileColors.accent,
+                leading: const Icon(Icons.folder_outlined),
+                title: Text(batch['name'] as String),
+                trailing: _batch?['id'] == batch['id'] ? const Icon(Icons.check) : null,
+                onTap: () => Navigator.pop(dialog, batch),
+              ),
+            const SizedBox(height: 8),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(backgroundColor: MobileColors.accent, foregroundColor: MobileColors.background),
+              onPressed: () => Navigator.pop(dialog, <String, dynamic>{}),
+              icon: const Icon(Icons.create_new_folder_outlined),
+              label: const Text('Create a new batch'),
+            ),
+          ],
+        ),
+      );
+      if (chosen == null || !mounted) return;
+      var batch = chosen;
+      if (chosen.isEmpty) {
+        final value = await askForBatchName(context);
+        if (value == null || !mounted) return;
+        batch = await ApiService.createBatch(name: value);
+      }
+      if (mounted) setState(() { _batch = batch; _saved = 0; });
+    } catch (error) {
+      if (mounted) _showMessage(error is ApiException ? error.message : 'Could not open the batch. Check your connection.');
+    } finally {
+      if (mounted) setState(() => _choosingBatch = false);
+    }
+  }
+
+  void _startLive() {
+    if (_batch == null || !_modelLoaded || _savingFrame || _seconds > 0 || _running) return;
+    setState(() { _seconds = 3; _saved = 0; _armed = true; _emptySince = null; });
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      setState(() {
+        _seconds--;
+        if (_seconds == 0) {
+          timer.cancel();
+          _running = true;
+        }
+      });
+    });
+  }
+
+  Future<void> _saveFrame() async {
+    final session = _session;
+    final id = _batch!['id'] as int;
+    setState(() { _savingFrame = true; _armed = false; });
+    try {
+      final bytes = await _yoloController.capturePhoto(withOverlays: false);
+      if (!mounted || session != _session || !_running || ModalRoute.of(context)?.isCurrent != true) return;
+      if (bytes == null || bytes.isEmpty) throw StateError('Empty frame');
+      final result = await ApiService.analyzeBatchImage(batchId: id, imageBytes: bytes, live: true);
+      if (mounted && result['saved'] == true) setState(() => _saved++);
+    } catch (error) {
+      if (mounted && session == _session) {
+        setState(_stopLive);
+        _showMessage(error is ApiException ? error.message : 'Live session stopped. Check the batch before restarting.');
+      }
+    } finally {
+      if (mounted) setState(() => _savingFrame = false);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    unawaited(_yoloController.setShowOverlays(false));
     unawaited(_prepareCamera());
   }
 
@@ -46,12 +166,14 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen>
     } catch (_) {
       _modelAssetAvailable = false;
     }
+    if (!mounted) return;
     if (!_modelAssetAvailable) await _initializeRearCamera();
     if (mounted) setState(() {});
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed && (_seconds > 0 || _running)) setState(_stopLive);
     if (_modelAssetAvailable && _modelError == null) {
       return; // YOLOView manages its own camera.
     }
@@ -149,13 +271,43 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen>
   }
 
   void _onResults(List<YOLOResult> results) {
-    if (!mounted) return;
+    if (!mounted || !_running || ModalRoute.of(context)?.isCurrent != true) return;
     final tilapia = results
-        .where((result) => result.className.toLowerCase() == 'tilapia')
+        .where((result) => result.className.toLowerCase() == 'tilapia' && result.confidence >= .80)
         .toList(growable: false);
+    if (_running && !_savingFrame) {
+      if (tilapia.isEmpty) {
+        final now = DateTime.now();
+        _resetCandidate();
+        _emptySince ??= now;
+        if (now.difference(_emptySince!) >= const Duration(seconds: 1)) _armed = true;
+      } else {
+        _emptySince = null;
+        if (_armed) {
+          final best = tilapia.reduce((a, b) => a.confidence >= b.confidence ? a : b);
+          final box = best.normalizedBox;
+          final now = DateTime.now();
+          final previous = _previousBox;
+          final intersection = previous?.intersect(box);
+          final area = intersection == null || intersection.isEmpty ? 0.0 : intersection.width * intersection.height;
+          final union = box.width * box.height + (previous?.width ?? 0) * (previous?.height ?? 0) - area;
+          if (_lastSeen == null || now.difference(_lastSeen!) > const Duration(milliseconds: 750) ||
+              union <= 0 || area / union < .5) {
+            _hits = 0;
+            _firstSeen = now;
+          }
+          _previousBox = box;
+          _lastSeen = now;
+          _hits++;
+          if (_hits >= 4 && now.difference(_firstSeen!) >= const Duration(seconds: 1)) {
+            unawaited(_saveFrame());
+          }
+        }
+      }
+    }
     final message = tilapia.isEmpty
         ? 'No tilapia detected'
-        : '${tilapia.length} tilapia detected · ${(tilapia.first.confidence * 100).round()}% confidence';
+        : '${tilapia.length} tilapia detected';
     if (message != _detectionMessage) {
       setState(() => _detectionMessage = message);
     }
@@ -167,7 +319,7 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen>
     try {
       Uint8List? bytes;
       if (_modelAssetAvailable && _modelError == null) {
-        bytes = await _yoloController.capturePhoto(withOverlays: true);
+        bytes = await _yoloController.capturePhoto(withOverlays: false);
       } else {
         final camera = _cameraController;
         if (camera == null || !camera.value.isInitialized) return;
@@ -196,6 +348,7 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen>
 
   @override
   void dispose() {
+    _stopLive();
     WidgetsBinding.instance.removeObserver(this);
     final camera = _cameraController;
     if (camera != null) unawaited(camera.dispose());
@@ -212,7 +365,7 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen>
       appBar: AppBar(
         backgroundColor: MobileColors.background,
         foregroundColor: Colors.white,
-        title: const Text('Live Tilapia Detection'),
+        title: const Text('Tilapia camera'),
         actions: [
           if (captured == null)
             IconButton(
@@ -229,6 +382,18 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen>
         top: false,
         child: Column(
           children: [
+            if (captured == null) SegmentedButton<bool>(
+              segments: const [
+                ButtonSegment(value: false, label: Text('Capture')),
+                ButtonSegment(value: true, label: Text('Live detection')),
+              ],
+              selected: {_liveMode},
+              onSelectionChanged: _running || _seconds > 0 || _capturing || _savingFrame || _choosingBatch ? null : (m) => setState(() => _liveMode = m.single),
+            ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Text('Place the camera 30 cm above the fish and keep the whole fish in view.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white)),
+            ),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.all(16),
@@ -249,7 +414,7 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen>
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-              child: captured == null ? _liveControls() : _reviewControls(),
+              child: captured != null ? _reviewControls() : _liveMode ? _sessionControls() : _liveControls(),
             ),
           ],
         ),
@@ -338,6 +503,7 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen>
         onModelError: (error, _, _) {
           if (mounted) {
             setState(() {
+              _stopLive();
               _modelLoaded = false;
               _modelError = error.toString();
               _cameraLoading = true;
@@ -346,7 +512,7 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen>
           }
         },
       ),
-      if (_modelLoaded)
+      if (_modelLoaded && _running)
         Positioned(
           top: 14,
           left: 14,
@@ -372,21 +538,34 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen>
     ],
   );
 
+  Widget _sessionControls() {
+    final busy = _running || _seconds > 0;
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      TextButton.icon(
+        onPressed: busy || _choosingBatch || _savingFrame ? null : _chooseBatch,
+        icon: const Icon(Icons.folder_outlined),
+        label: Text(_batch?['name'] as String? ?? 'Select or create a batch'),
+      ),
+      Text(
+        _seconds > 0 ? 'Starting in $_seconds…' :
+        _savingFrame ? 'Saving detection…' :
+        !_modelLoaded ? 'Waiting for the live detector' :
+        _running ? '$_saved saved · Clear the view before the next fish.' :
+        '$_saved saved · Detected photos are saved during the live session.',
+        textAlign: TextAlign.center, style: const TextStyle(color: MobileColors.muted),
+      ),
+      FilledButton.icon(
+        onPressed: busy ? () => setState(_stopLive) :
+          _batch == null || !_modelLoaded || _savingFrame || _choosingBatch ? null : _startLive,
+        icon: Icon(busy ? Icons.stop : Icons.play_arrow),
+        label: Text(_seconds > 0 ? 'Cancel countdown' : _running ? 'Stop live detection' : 'Start live detection'),
+      ),
+    ]);
+  }
+
   Widget _liveControls() => Column(
     mainAxisSize: MainAxisSize.min,
     children: [
-      Text(
-        _modelLoaded
-            ? 'Keep the whole fish visible and centered.'
-            : _cameraError != null
-            ? _cameraError!
-            : _modelAssetAvailable
-            ? 'Loading the local Tilapia detector…'
-            : 'Rear camera ready · flash available above · detector needs the exported model',
-        textAlign: TextAlign.center,
-        style: const TextStyle(color: MobileColors.muted),
-      ),
-      const SizedBox(height: 16),
       Semantics(
         button: true,
         label: 'Capture tilapia photo',

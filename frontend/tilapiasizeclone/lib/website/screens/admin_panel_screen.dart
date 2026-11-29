@@ -18,23 +18,27 @@ class _WebAdminPanelScreenState extends State<WebAdminPanelScreen> {
   String _roleFilter = 'All';
   bool _loading = true;
   String? _error;
+  bool _showSecurity = false;
+  List<Map<String, dynamic>>? _activity;
 
   List<Map<String, dynamic>> get _visibleUsers {
     final query = _search.text.trim().toLowerCase();
-    return _users.where((user) {
-      final role = user['role']?.toString().trim().toLowerCase() ?? '';
-      if (_roleFilter != 'All' && role != _roleFilter.toLowerCase()) {
-        return false;
-      }
-      if (query.isEmpty) return true;
-      final searchable = [
-        user['full_name'],
-        user['username'],
-        user['email'],
-        user['role'],
-      ].whereType<Object>().join(' ').toLowerCase();
-      return searchable.contains(query);
-    }).toList(growable: false);
+    return _users
+        .where((user) {
+          final role = user['role']?.toString().trim().toLowerCase() ?? '';
+          if (_roleFilter != 'All' && role != _roleFilter.toLowerCase()) {
+            return false;
+          }
+          if (query.isEmpty) return true;
+          final searchable = [
+            user['full_name'],
+            user['username'],
+            user['email'],
+            user['role'],
+          ].whereType<Object>().join(' ').toLowerCase();
+          return searchable.contains(query);
+        })
+        .toList(growable: false);
   }
 
   @override
@@ -59,7 +63,14 @@ class _WebAdminPanelScreenState extends State<WebAdminPanelScreen> {
       if (!mounted) return;
       final users = overview['users'];
       final summary = overview['summary'];
+      final activity = overview['recent_logins'];
       setState(() {
+        _activity = activity is List
+            ? activity
+                  .whereType<Map>()
+                  .map((e) => Map<String, dynamic>.from(e))
+                  .toList()
+            : null;
         _currentAdminId = overview['current_admin_id'] as int?;
         _users = users is List
             ? users
@@ -93,47 +104,71 @@ class _WebAdminPanelScreenState extends State<WebAdminPanelScreen> {
       borderRadius: BorderRadius.circular(18),
       border: Border.all(color: Colors.white.withValues(alpha: .12)),
     ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
+    child: CustomScrollView(
+      slivers: [
+        SliverList.list(
           children: [
-            const Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Registered users',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 20,
-                    ),
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final security in [false, true])
+                  ChoiceChip(
+                    label: Text(security ? 'Security' : 'Users'),
+                    selected: _showSecurity == security,
+                    onSelected: (_) => setState(() => _showSecurity = security),
                   ),
-                  SizedBox(height: 4),
-                  Text(
-                    'View account details and assigned roles.',
-                    style: TextStyle(color: WebColors.muted, fontSize: 13),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _showSecurity ? 'Login history' : 'Registered users',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 20,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        _showSecurity
+                            ? 'Latest 50 successful sign-ins.'
+                            : 'View account details and assigned roles.',
+                        style: const TextStyle(
+                          color: WebColors.muted,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+                IconButton(
+                  tooltip: _showSecurity
+                      ? 'Refresh login history'
+                      : 'Refresh users',
+                  onPressed: _loading ? null : _loadUsers,
+                  icon: const Icon(Icons.refresh, color: WebColors.accent),
+                ),
+              ],
             ),
-            IconButton(
-              tooltip: 'Refresh users',
-              onPressed: _loading ? null : _loadUsers,
-              icon: const Icon(Icons.refresh, color: WebColors.accent),
-            ),
+            const SizedBox(height: 16),
           ],
         ),
-        const SizedBox(height: 16),
         if (_loading)
-          const Expanded(
+          const SliverFillRemaining(
+            hasScrollBody: false,
             child: Center(
               child: CircularProgressIndicator(color: WebColors.accent),
             ),
           )
         else if (_error != null)
-          Expanded(
+          SliverFillRemaining(
+            hasScrollBody: false,
             child: Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -153,85 +188,127 @@ class _WebAdminPanelScreenState extends State<WebAdminPanelScreen> {
               ),
             ),
           )
-        else
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _summaryCards(),
-                const SizedBox(height: 16),
-                Text(
-                  '${_visibleUsers.length} of ${_users.length} users',
-                  style: const TextStyle(
-                    color: WebColors.muted,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
+        else if (_showSecurity)
+          _securityActivity(context)
+        else ...[
+          SliverList.list(
+            children: [
+              _summaryCards(),
+              const SizedBox(height: 16),
+              Text(
+                '${_visibleUsers.length} of ${_users.length} users',
+                style: const TextStyle(
+                  color: WebColors.muted,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _search,
+                onChanged: (_) => setState(() {}),
+                style: const TextStyle(color: Colors.white),
+                decoration: InputDecoration(
+                  hintText: 'Search by name, username, email, or role',
+                  hintStyle: const TextStyle(color: WebColors.muted),
+                  prefixIcon: const Icon(Icons.search, color: WebColors.muted),
+                  filled: true,
+                  fillColor: Colors.white.withValues(alpha: .05),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide.none,
                   ),
+                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
                 ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: _search,
-                  onChanged: (_) => setState(() {}),
-                  style: const TextStyle(color: Colors.white),
-                  decoration: InputDecoration(
-                    hintText: 'Search by name, username, email, or role',
-                    hintStyle: const TextStyle(color: WebColors.muted),
-                    prefixIcon: const Icon(
-                      Icons.search,
-                      color: WebColors.muted,
-                    ),
-                    filled: true,
-                    fillColor: Colors.white.withValues(alpha: .05),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide.none,
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  children: ['All', 'Admin', 'Farmer'].map((filter) {
-                    final selected = filter == _roleFilter;
-                    return ChoiceChip(
-                      label: Text(filter),
-                      selected: selected,
-                      showCheckmark: false,
-                      onSelected: (_) => setState(() => _roleFilter = filter),
-                      selectedColor: WebColors.accent.withValues(alpha: .22),
-                      backgroundColor: Colors.transparent,
-                      side: BorderSide(color: Colors.white.withValues(alpha: .14)),
-                      labelStyle: TextStyle(
-                        color: selected ? Colors.white : WebColors.muted,
-                        fontSize: 12,
-                      ),
-                    );
-                  }).toList(growable: false),
-                ),
-                const SizedBox(height: 8),
-                Expanded(
-                  child: _visibleUsers.isEmpty
-                      ? const Center(
-                          child: Text(
-                            'No users match these filters.',
-                            style: TextStyle(color: WebColors.muted),
-                          ),
-                        )
-                      : ListView.separated(
-                          itemCount: _visibleUsers.length,
-                          separatorBuilder: (_, _) =>
-                              const SizedBox(height: 8),
-                          itemBuilder: (context, index) =>
-                              _userCard(_visibleUsers[index]),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                children: ['All', 'Admin', 'Farmer']
+                    .map((filter) {
+                      final selected = filter == _roleFilter;
+                      return ChoiceChip(
+                        label: Text(filter),
+                        selected: selected,
+                        showCheckmark: false,
+                        onSelected: (_) => setState(() => _roleFilter = filter),
+                        selectedColor: WebColors.accent.withValues(alpha: .22),
+                        backgroundColor: Colors.transparent,
+                        side: BorderSide(
+                          color: Colors.white.withValues(alpha: .14),
                         ),
-                ),
-              ],
-            ),
+                        labelStyle: TextStyle(
+                          color: selected ? Colors.white : WebColors.muted,
+                          fontSize: 12,
+                        ),
+                      );
+                    })
+                    .toList(growable: false),
+              ),
+              const SizedBox(height: 8),
+            ],
           ),
+          if (_visibleUsers.isEmpty)
+            const SliverToBoxAdapter(
+              child: Center(
+                child: Text(
+                  'No users match these filters.',
+                  style: TextStyle(color: WebColors.muted),
+                ),
+              ),
+            )
+          else
+            SliverList.separated(
+              itemCount: _visibleUsers.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 8),
+              itemBuilder: (context, index) => _userCard(_visibleUsers[index]),
+            ),
+        ],
       ],
     ),
   );
+
+  Widget _securityActivity(BuildContext context) {
+    final events = _activity;
+    if (events == null || events.isEmpty) {
+      return SliverFillRemaining(
+        hasScrollBody: false,
+        child: Center(
+          child: Text(
+            events == null
+                ? 'Login history is unavailable on this server.'
+                : 'No sign-ins recorded yet.',
+            style: const TextStyle(color: WebColors.muted),
+          ),
+        ),
+      );
+    }
+    return SliverList.builder(
+      itemCount: events.length,
+      itemBuilder: (context, index) {
+        final event = events[index];
+        final raw = event['created_at']?.toString() ?? '';
+        final parsed = DateTime.tryParse(raw);
+        // Older database rows store UTC timestamps without a timezone suffix.
+        final date = parsed == null || parsed.isUtc
+            ? parsed
+            : DateTime.tryParse('${raw}Z');
+        final local = date?.toLocal();
+        final strings = MaterialLocalizations.of(context);
+        final time = local == null
+            ? ''
+            : '${strings.formatMediumDate(local)} · ${strings.formatTimeOfDay(TimeOfDay.fromDateTime(local))}';
+        return ListTile(
+          leading: const Icon(Icons.login, color: WebColors.accent),
+          title: Text(
+            event['account'] as String,
+            style: const TextStyle(color: Colors.white),
+          ),
+          subtitle: Text(time, style: const TextStyle(color: WebColors.muted)),
+        );
+      },
+    );
+  }
 
   Widget _summaryCards() {
     final confidence = _summary['average_confidence'];
@@ -239,20 +316,12 @@ class _WebAdminPanelScreenState extends State<WebAdminPanelScreen> {
     final width = _summary['average_width_cm'];
     final confidenceCount = _summary['confidence_detection_count'] as int? ?? 0;
     final measuredCount = _summary['measured_fish_count'] as int? ?? 0;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final columns = constraints.maxWidth < 560 ? 1 : 2;
-        final cardWidth =
-            (constraints.maxWidth - (columns - 1) * 12) / columns;
-        return GridView.count(
-          crossAxisCount: columns,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisSpacing: 12,
-          mainAxisSpacing: 12,
-          childAspectRatio: cardWidth / 104,
-          children: [
-            _summaryCard(
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: _summaryCard(
               'Average confidence',
               confidence is num
                   ? '${(confidence * 100).toStringAsFixed(1)}%'
@@ -261,7 +330,10 @@ class _WebAdminPanelScreenState extends State<WebAdminPanelScreen> {
               Icons.track_changes_outlined,
               WebColors.accent,
             ),
-            _summaryCard(
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: _summaryCard(
               'Average size',
               length is num && width is num
                   ? '${length.toStringAsFixed(1)} × ${width.toStringAsFixed(1)} cm'
@@ -270,9 +342,9 @@ class _WebAdminPanelScreenState extends State<WebAdminPanelScreen> {
               Icons.straighten,
               WebColors.completed,
             ),
-          ],
-        );
-      },
+          ),
+        ],
+      ),
     );
   }
 
@@ -282,56 +354,39 @@ class _WebAdminPanelScreenState extends State<WebAdminPanelScreen> {
     String note,
     IconData icon,
     Color color,
-  ) =>
-      Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: .055),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Colors.white.withValues(alpha: .08)),
+  ) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+    decoration: BoxDecoration(
+      color: Colors.white.withValues(alpha: .055),
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: Colors.white.withValues(alpha: .08)),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, color: color, size: 22),
+        const SizedBox(height: 8),
+        Text(
+          title,
+          style: const TextStyle(color: WebColors.muted, fontSize: 12),
         ),
-        child: Row(
-          children: [
-            Icon(icon, color: color, size: 22),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      color: WebColors.muted,
-                      fontSize: 12,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    value,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  Text(
-                    note,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: WebColors.muted,
-                      fontSize: 10,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+        const SizedBox(height: 4),
+        Text(
+          value,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+          ),
         ),
-      );
+        const SizedBox(height: 4),
+        Text(
+          note,
+          style: const TextStyle(color: WebColors.muted, fontSize: 11),
+        ),
+      ],
+    ),
+  );
 
   Widget _userCard(Map<String, dynamic> user) {
     final name = user['full_name']?.toString().trim();
@@ -376,10 +431,7 @@ class _WebAdminPanelScreenState extends State<WebAdminPanelScreen> {
                   [if (username.isNotEmpty) '@$username', email].join(' · '),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: WebColors.muted,
-                    fontSize: 12,
-                  ),
+                  style: const TextStyle(color: WebColors.muted, fontSize: 12),
                 ),
               ],
             ),
@@ -394,7 +446,9 @@ class _WebAdminPanelScreenState extends State<WebAdminPanelScreen> {
               ),
               const SizedBox(height: 5),
               Text(
-                active ? 'Active' : (user['account_status']?.toString() ?? 'Unknown'),
+                active
+                    ? 'Active'
+                    : (user['account_status']?.toString() ?? 'Unknown'),
                 style: TextStyle(
                   color: active ? WebColors.completed : WebColors.review,
                   fontSize: 10,

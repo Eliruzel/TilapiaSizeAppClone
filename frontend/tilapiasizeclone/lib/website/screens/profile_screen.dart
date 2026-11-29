@@ -13,12 +13,14 @@ class WebProfileScreen extends StatefulWidget {
     required this.onLogout,
     required this.onUpdated,
     required this.onAccountDeleted,
+    this.onOpenAdmin,
   });
 
   final Map<String, dynamic> account;
   final ValueChanged<Map<String, dynamic>> onUpdated;
   final VoidCallback onLogout;
   final VoidCallback onAccountDeleted;
+  final VoidCallback? onOpenAdmin;
 
   @override
   State<WebProfileScreen> createState() => _WebProfileScreenState();
@@ -55,6 +57,23 @@ class _WebProfileScreenState extends State<WebProfileScreen> {
   }
 
   @override
+  void didUpdateWidget(WebProfileScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (identical(widget.account, oldWidget.account)) return;
+    for (final field in {
+      'username': _username,
+      'farm_name': _farmName,
+      'farm_location': _location,
+    }.entries) {
+      final latest = widget.account[field.key]?.toString() ?? '';
+      if (field.value.text == _value(field.key) && field.value.text != latest) {
+        field.value.text = latest;
+      }
+    }
+    _account = Map.of(widget.account);
+  }
+
+  @override
   void dispose() {
     _username.dispose();
     _farmName.dispose();
@@ -77,6 +96,7 @@ class _WebProfileScreenState extends State<WebProfileScreen> {
         _farmName.text = _value('farm_name');
         _location.text = _value('farm_location');
       });
+      widget.onUpdated(result);
     } on ApiException catch (error) {
       if (mounted) _profileNotice(error.message, isError: true);
     } catch (_) {
@@ -430,6 +450,22 @@ class _WebProfileScreenState extends State<WebProfileScreen> {
                 passwordCard,
               ],
               const SizedBox(height: 4),
+              if (widget.onOpenAdmin != null && _value('role').toLowerCase() == 'admin') ...[
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: widget.onOpenAdmin,
+                    icon: const Icon(Icons.admin_panel_settings_outlined),
+                    label: const Text('Admin Panel'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: WebColors.card,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
               SizedBox(
                 width: double.infinity,
                 child: OutlinedButton.icon(

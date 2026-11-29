@@ -4,6 +4,7 @@ import os
 from functools import lru_cache
 from io import BytesIO
 from pathlib import Path
+from threading import Lock
 
 from fastapi import APIRouter, Body, HTTPException, Query
 import cv2
@@ -30,11 +31,9 @@ if not MODEL_PATH.is_absolute():
 
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
 ALLOWED_REFERENCE_LENGTHS_CM = (10.0,)
-# User-provided fixed camera calibration: 100 mm spans 377.95275591 pixels.
 FIXED_REFERENCE_LENGTH_MM = 100.0
-FIXED_REFERENCE_LENGTH_PIXELS = 377.95275591
-FIXED_PIXELS_PER_MM = FIXED_REFERENCE_LENGTH_PIXELS / FIXED_REFERENCE_LENGTH_MM
 SAM2_MODEL_NAME = os.getenv("TILAPIA_SAM2_MODEL", str(BACKEND_ROOT / "models/pretrained/sam2.1_t.pt"))
+_sam_lock = Lock()
 DEFAULT_SEGMENTATION_MODEL_PATH = (
     BACKEND_ROOT
     / "runs"
@@ -73,13 +72,13 @@ def _load_segmentation_model():
     return YOLO(str(SEGMENTATION_MODEL_PATH))
 
 
-def _segmentation_masks(image: Image.Image) -> tuple[list[dict], list[np.ndarray]]:
+def _segmentation_masks(image: Image.Image, confidence: float = 0.25) -> tuple[list[dict], list[np.ndarray]]:
     """Run the trained instance segmenter and return boxes with full-size masks."""
     try:
         result = _load_segmentation_model().predict(
             source=image,
             imgsz=640,
-            conf=0.25,
+            conf=confidence,
             retina_masks=True,
             device="cpu",
             verbose=False,
@@ -107,6 +106,38 @@ def _segmentation_masks(image: Image.Image) -> tuple[list[dict], list[np.ndarray
             )
         full_size_masks.append((raw_mask > 0).astype(np.uint8) * 255)
     return segmentation_boxes, full_size_masks
+
+
+@lru_cache(maxsize=1)
+def _load_sam2_model():
+    from ultralytics import SAM
+
+    return SAM(SAM2_MODEL_NAME)
+
+
+def _refine_fish_mask(image: Image.Image, seed: np.ndarray) -> np.ndarray:
+    contours, _ = cv2.findContours(seed, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    if not contours:
+        raise HTTPException(status_code=422, detail="The segmenter returned an empty fish outline.")
+    x, y, w, h = cv2.boundingRect(max(contours, key=cv2.contourArea))
+    try:
+        # The cached SAM predictor stores prompts on the instance.
+        with _sam_lock:
+            result = _load_sam2_model().predict(
+                source=image, bboxes=[[x, y, x + w, y + h]], device="cpu", verbose=False
+            )[0]
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="SAM2 could not refine the fish outline.") from exc
+    if result.masks is None or len(result.masks) != 1:
+        raise HTTPException(status_code=422, detail="SAM2 could not isolate the fish.")
+    mask = result.masks.data[0].cpu().numpy().astype(np.uint8)
+    if mask.shape != seed.shape:
+        raise HTTPException(status_code=422, detail="SAM2 returned an outline at an unexpected resolution.")
+    intersection = np.count_nonzero(cv2.bitwise_and(mask, seed))
+    union = np.count_nonzero(cv2.bitwise_or(mask, seed))
+    if intersection < 0.5 * union:
+        raise HTTPException(status_code=422, detail="The segmentation and SAM2 fish outlines disagree.")
+    return mask
 
 
 def _box_iou(box: dict, candidate: dict) -> float:
@@ -213,7 +244,25 @@ def _load_model():
     return YOLO(str(MODEL_PATH))
 
 
-def analyze_image(image_bytes: bytes, calibration: dict | None = None) -> dict:
+def _camera_scale(size: tuple[int, int]) -> tuple[float, str]:
+    # Empirical scales for the calibrated 30 cm camera framings.
+    camera_profiles = {
+        (432, 432): (1.14, "fixed_camera_30cm_432"),
+        (2976, 3968): (9.8, "fixed_camera_30cm_portrait"),
+        (3968, 2976): (10.0, "fixed_camera_30cm_landscape"),
+    }
+    width, height = size
+    for (native_width, native_height), (scale, source) in camera_profiles.items():
+        if size == (native_width, native_height):
+            return scale, source
+        # Allow half a pixel of rounding on the shorter side during resize.
+        if abs(width * native_height - height * native_width) <= max(native_width, native_height) / 2:
+            ratio = max(size) / max(native_width, native_height)
+            return scale * ratio, f"{source}_resized"
+    raise HTTPException(status_code=422, detail="Unknown camera framing. Provide a 10 cm reference to measure this photo.")
+
+
+def analyze_image(image_bytes: bytes, calibration: dict | None = None, *, live: bool = False) -> dict:
     """Detect with YOLO, match a trained segmentation mask, then measure with PCA."""
     if not image_bytes:
         raise HTTPException(status_code=400, detail="Choose an image first.")
@@ -233,17 +282,7 @@ def analyze_image(image_bytes: bytes, calibration: dict | None = None) -> dict:
             detail="The uploaded file is not a supported image.",
         ) from None
 
-    # The 30 cm camera setup was calibrated on this exact export framing.
-    calibrated_export = image.size == (432, 432)
-    pixels_per_mm = 1.14 if calibrated_export else FIXED_PIXELS_PER_MM
     pixel_to_plane_mm = None
-    effective_calibration = {
-        "reference_length_cm": FIXED_REFERENCE_LENGTH_MM / 10.0,
-        "reference_length_mm": FIXED_REFERENCE_LENGTH_MM,
-        "reference_pixels": round(FIXED_REFERENCE_LENGTH_MM * pixels_per_mm, 8),
-        "pixels_per_mm": pixels_per_mm,
-        "source": "fixed_camera_30cm_432" if calibrated_export else "fixed_camera_setup",
-    }
     if calibration is not None:
         reference_length_cm = float(calibration["reference_length_cm"])
         if not any(np.isclose(reference_length_cm, allowed) for allowed in ALLOWED_REFERENCE_LENGTHS_CM):
@@ -280,6 +319,15 @@ def analyze_image(image_bytes: bytes, calibration: dict | None = None) -> dict:
                 "marker_perimeter_pixels": round(marker_perimeter_px, 2),
                 "pixels_per_mm": pixels_per_mm,
             }
+        else:
+            pixels_per_mm, scale_source = _camera_scale(image.size)
+            effective_calibration = {
+                "reference_length_cm": FIXED_REFERENCE_LENGTH_MM / 10.0,
+                "reference_length_mm": FIXED_REFERENCE_LENGTH_MM,
+                "reference_pixels": round(FIXED_REFERENCE_LENGTH_MM * pixels_per_mm, 8),
+                "pixels_per_mm": pixels_per_mm,
+                "source": scale_source,
+            }
 
     model = _load_model()
     # This temporary test route runs inference inline to avoid a second copy
@@ -288,7 +336,7 @@ def analyze_image(image_bytes: bytes, calibration: dict | None = None) -> dict:
         results = model.predict(
             source=image,
             imgsz=640,
-            conf=0.35,
+            conf=0.80 if live else 0.35,
             device="cpu",
             verbose=False,
         )
@@ -300,7 +348,6 @@ def analyze_image(image_bytes: bytes, calibration: dict | None = None) -> dict:
 
     detections = []
     result = results[0]
-    segmentation_boxes, segmentation_masks = _segmentation_masks(image)
     if result.boxes is not None:
         boxes = result.boxes
         coordinates = boxes.xyxy.cpu().tolist()
@@ -311,9 +358,9 @@ def analyze_image(image_bytes: bytes, calibration: dict | None = None) -> dict:
             coordinates, confidences, class_ids
         ):
             class_id = int(class_id)
+            if live and result.names[class_id].strip().lower() != "tilapia":
+                continue
             x1, y1, x2, y2 = (float(value) for value in coords)
-            box_width = max(0.0, x2 - x1)
-            box_height = max(0.0, y2 - y1)
             detection = {
                     "class_id": class_id,
                     "class_name": result.names[class_id],
@@ -327,6 +374,9 @@ def analyze_image(image_bytes: bytes, calibration: dict | None = None) -> dict:
                 }
             candidates.append(detection)
 
+        segmentation_boxes, segmentation_masks = (
+            _segmentation_masks(image, 0.65 if live else 0.25) if candidates else ([], [])
+        )
         # Reserve the strongest overlaps first so adjacent fish cannot share an outline.
         pairs = sorted(
             ((_box_iou(candidate["box"], box), i, j)
@@ -337,19 +387,24 @@ def analyze_image(image_bytes: bytes, calibration: dict | None = None) -> dict:
         matches = {}
         used_masks = set()
         for overlap, i, j in pairs:
-            if overlap < 0.30:
+            if overlap < (0.50 if live else 0.30):
                 break
             if i not in matches and j not in used_masks:
                 matches[i] = j
                 used_masks.add(j)
-        if candidates and not matches:
+        if candidates and not matches and not live:
             raise HTTPException(status_code=422, detail="Could not isolate a detected tilapia for measurement.")
         for i, detection in enumerate(candidates):
             if i not in matches:
                 continue
-            mask = segmentation_masks[matches[i]]
-            length_pixels, width_pixels = _pca_dimensions(mask)
-            detection["measurement_method"] = "yolo_segmentation_pca"
+            try:
+                mask = _refine_fish_mask(image, segmentation_masks[matches[i]])
+                length_pixels, width_pixels = _pca_dimensions(mask)
+            except HTTPException as error:
+                if live and error.status_code == 422:
+                    continue
+                raise
+            detection["measurement_method"] = "segmentation_sam2_opencv_pca"
             detection["length_pixels"] = round(length_pixels, 2)
             detection["width_pixels"] = round(width_pixels, 2)
             if pixel_to_plane_mm is not None:

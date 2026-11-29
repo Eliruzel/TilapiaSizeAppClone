@@ -1,3 +1,6 @@
+import base64
+from io import BytesIO
+from PIL import Image, ImageOps
 import json
 
 import jwt
@@ -45,7 +48,7 @@ def current_user(
 
 class ProfileUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    full_name: str = Field(min_length=1, max_length=120)
+    full_name: str | None = Field(default=None, min_length=1, max_length=120)
     username: str | None = Field(default=None, max_length=80)
     farm_name: str = Field(default="", max_length=160)
     farm_location: str = Field(default="", max_length=240)
@@ -70,11 +73,32 @@ class AccountDeleteRequest(BaseModel):
 def profile_data(user: User, profile: FarmerProfile | None):
     return {
         "id": user.id, "full_name": user.full_name, "email": user.email,
-        "username": user.username,
+        "username": user.username, "avatar_image": user.avatar_image,
         "role": user.role,
         "farm_name": profile.farm_name if profile else "",
         "farm_location": profile.farm_location if profile else "",
     }
+
+
+class ProfilePhoto(BaseModel):
+    image: str = Field(max_length=13981016)
+
+
+@router.put("/photo")
+def save_photo(data: ProfilePhoto, user: User = Depends(current_user), session: Session = Depends(get_session)):
+    try:
+        with Image.open(BytesIO(base64.b64decode(data.image, validate=True))) as source:
+            if source.width * source.height > 40000000:
+                raise ValueError("Image too large")
+            photo = ImageOps.fit(ImageOps.exif_transpose(source).convert("RGB"), (192, 192))
+            output = BytesIO()
+            photo.save(output, format="JPEG", quality=85)
+    except (OSError, ValueError, Image.DecompressionBombError):
+        raise HTTPException(422, "Choose a readable profile photo.") from None
+    user.avatar_image = base64.b64encode(output.getvalue()).decode("ascii")
+    session.add(user)
+    session.commit()
+    return profile_data(user, session.get(FarmerProfile, user.id))
 
 
 @router.get("")
@@ -108,7 +132,8 @@ def update_profile(data: ProfileUpdate, user: User = Depends(current_user),
     profile = session.get(FarmerProfile, user.id)
     if profile is None:
         profile = FarmerProfile(user_id=user.id)
-    user.full_name = data.full_name
+    if data.full_name is not None:
+        user.full_name = data.full_name
     profile.farm_name = data.farm_name
     profile.farm_location = data.farm_location
     session.add(user)

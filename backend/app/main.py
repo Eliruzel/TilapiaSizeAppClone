@@ -35,6 +35,8 @@ async def lifespan(app: FastAPI):
     # that already exist. Keep this small migration idempotent for existing
     # PostgreSQL installations.
     with engine.begin() as connection:
+        connection.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_image TEXT"))
+        connection.execute(text("ALTER TABLE audit_events ADD COLUMN IF NOT EXISTS hidden_from_history BOOLEAN NOT NULL DEFAULT FALSE"))
         connection.execute(text(
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS username VARCHAR(80) NOT NULL DEFAULT ''"
         ))

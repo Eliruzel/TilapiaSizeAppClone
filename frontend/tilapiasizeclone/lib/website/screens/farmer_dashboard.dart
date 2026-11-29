@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../../mobile/screens/guest/landing_screen.dart';
@@ -148,6 +149,7 @@ class _WebFarmerDashboardState extends State<WebFarmerDashboard> {
                                     2 => const WebHistoryScreen(),
                                     3 => WebProfileScreen(
                                       account: _account,
+                                      onUpdated: (value) => setState(() => _account = {..._account, ...value}),
                                       onLogout: _logout,
                                       onAccountDeleted: _returnAfterAccountDeletion,
                                     ),
@@ -193,6 +195,21 @@ class _WebFarmerDashboardState extends State<WebFarmerDashboard> {
             ),
           ),
         ),
+        if ((_account['username'] as String?)?.trim().isNotEmpty == true)
+          Flexible(
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Text(
+                  (_account['username'] as String).trim(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ),
+          ),
         IconButton(
           tooltip: 'Open profile',
           onPressed: () => _select(3),
@@ -204,7 +221,15 @@ class _WebFarmerDashboardState extends State<WebFarmerDashboard> {
               color: WebColors.card,
               border: Border.all(color: Colors.white54, width: 2),
             ),
-            child: const Icon(Icons.person_outline, color: Colors.white),
+            child: CircleAvatar(
+              backgroundColor: WebColors.card,
+              foregroundColor: Colors.white,
+              backgroundImage: _account['avatar_image'] is String
+                  ? MemoryImage(base64Decode(_account['avatar_image'] as String)) : null,
+              child: _account['avatar_image'] != null ? null :
+                  (_account['username'] ?? '').toString().isEmpty ? const Icon(Icons.person_outline)
+                  : Text(_account['username'].toString().characters.first.toUpperCase()),
+            ),
           ),
         ),
       ],

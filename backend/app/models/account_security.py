@@ -32,6 +32,7 @@ class UserSession(SQLModel, table=True):
 class AuditEvent(SQLModel, table=True):
     __tablename__ = "audit_events"
 
+    hidden_from_history: bool = Field(default=False)
     id: int | None = Field(default=None, primary_key=True)
     user_id: int | None = Field(default=None, foreign_key="users.id", index=True)
     batch_id: int | None = Field(default=None, foreign_key="batches.id", index=True)

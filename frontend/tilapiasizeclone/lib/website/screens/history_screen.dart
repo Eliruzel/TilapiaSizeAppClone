@@ -14,6 +14,41 @@ class WebHistoryScreen extends StatefulWidget {
 
 class _WebHistoryScreenState extends State<WebHistoryScreen> {
   List<Map<String, dynamic>> _events = const [];
+  final _selected = <int>{};
+  bool _selecting = false;
+  bool _removing = false;
+
+  Future<void> _removeSelected() async {
+    final ids = _selected.toList();
+    if (ids.isEmpty || _removing) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete selected history?'),
+        content: Text('Remove ${ids.length} selected entries from your history? Your batches and fish measurements will stay saved.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Delete')),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    setState(() => _removing = true);
+    try {
+      await ApiService.deleteHistory(ids);
+      if (!mounted) return;
+      setState(() {
+        _events = _events.where((event) => !ids.contains(event['id'])).toList();
+        _selected.clear();
+        _selecting = false;
+      });
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not delete history. Try again.')));
+    } finally {
+      if (mounted) setState(() => _removing = false);
+    }
+  }
+
   bool _loading = true;
   String? _error;
 
@@ -27,7 +62,7 @@ class _WebHistoryScreenState extends State<WebHistoryScreen> {
     setState(() { _loading = true; _error = null; });
     try {
       final rows = await ApiService.listBatchHistory();
-      if (mounted) setState(() => _events = rows);
+      if (mounted) setState(() { _events = rows; _selected.retainAll(rows.map((row) => row['id'] as int)); });
     } on ApiException catch (error) {
       if (mounted) setState(() => _error = error.message);
     } on ServerUnavailableException {
@@ -54,7 +89,27 @@ class _WebHistoryScreenState extends State<WebHistoryScreen> {
         else if (_events.isEmpty)
           _empty(Icons.history, 'No history yet', 'Batch, image, password, and username activity will appear here.', null)
         else
-          ..._events.map(_historyCard),
+          ...[
+            Wrap(spacing: 8, children: [
+              TextButton.icon(icon: const Icon(Icons.checklist), label: Text(_selecting ? 'Cancel selection' : 'Select'),
+                onPressed: _removing ? null : () => setState(() { _selecting = !_selecting; _selected.clear(); })),
+              if (_selecting) ...[
+                TextButton(child: Text(_selected.length == _events.length ? 'Deselect all' : 'Select all'),
+                  onPressed: _removing ? null : () => setState(() {
+                    if (_selected.length == _events.length) { _selected.clear(); } else { _selected.addAll(_events.map((e) => e['id'] as int)); }
+                  })),
+                TextButton.icon(icon: const Icon(Icons.delete_outline), label: Text('Delete (${_selected.length})'),
+                  onPressed: _selected.isEmpty || _removing ? null : _removeSelected),
+              ],
+            ]),
+            for (final event in _events)
+              if (!_selecting) _historyCard(event) else Row(children: [
+                Checkbox(value: _selected.contains(event['id']), onChanged: _removing ? null : (checked) => setState(() {
+                  if (checked == true) { _selected.add(event['id'] as int); } else { _selected.remove(event['id']); }
+                })),
+                Expanded(child: _historyCard(event)),
+              ]),
+          ],
       ],
     ),
   );

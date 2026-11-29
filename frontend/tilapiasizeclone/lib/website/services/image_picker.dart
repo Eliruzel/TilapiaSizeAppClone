@@ -5,3 +5,5 @@ import 'image_picker_stub.dart'
 import 'image_selection.dart';
 
 Future<PickedWebImage?> pickWebImage() => implementation.pickWebImage();
+
+void Function() listenForImageDrops(bool Function(double, double) inside, void Function(Future<PickedWebImage?>) receive) => implementation.listenForImageDrops(inside, receive);

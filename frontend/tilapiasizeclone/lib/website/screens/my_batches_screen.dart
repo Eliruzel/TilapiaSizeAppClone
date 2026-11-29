@@ -13,7 +13,7 @@ class WebMyBatchesScreen extends StatefulWidget {
 }
 
 class _WebMyBatchesScreenState extends State<WebMyBatchesScreen> {
-  static const _filters = ['All', 'Active', 'Needs Review', 'Completed'];
+  static const _filters = ['All', 'Active', 'Completed'];
   final _query = TextEditingController();
   String _filter = 'All';
   List<Map<String, dynamic>> _batches = const [];
@@ -58,7 +58,10 @@ class _WebMyBatchesScreenState extends State<WebMyBatchesScreen> {
     final chosen = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Create a batch'),
+              backgroundColor: WebColors.surface,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Colors.white24)),
+              icon: Icon(Icons.folder_open, color: WebColors.accent),
+              title: Text('Create a batch'),
         content: TextField(
           controller: name,
           autofocus: true,
@@ -97,7 +100,10 @@ class _WebMyBatchesScreenState extends State<WebMyBatchesScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Complete this batch?'),
+              backgroundColor: WebColors.surface,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Colors.white24)),
+              icon: Icon(Icons.check_circle_outline, color: WebColors.accent),
+              title: Text('Complete this batch?'),
         content: Text('“${batch['name'] ?? 'Untitled batch'}” will move to history.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
@@ -121,7 +127,10 @@ class _WebMyBatchesScreenState extends State<WebMyBatchesScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Delete this batch?'),
+              backgroundColor: WebColors.surface,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Colors.white24)),
+              icon: Icon(Icons.delete_outline, color: WebColors.review),
+              title: Text('Delete this batch?'),
         content: Text(
           '“$name” and its saved images and measurements will be permanently deleted.',
         ),
@@ -144,7 +153,9 @@ class _WebMyBatchesScreenState extends State<WebMyBatchesScreen> {
     try {
       await ApiService.deleteBatch(batchId);
       if (!mounted) return;
-      setState(() => _batches.removeWhere((item) => item['id'] == batchId));
+      setState(() {
+        _batches = _batches.where((item) => item['id'] != batchId).toList();
+      });
       _message('Deleted "$name".');
     } on ApiException catch (error) {
       if (mounted) _message(error.message);
@@ -187,7 +198,10 @@ class _WebMyBatchesScreenState extends State<WebMyBatchesScreen> {
               final confirmed = await showDialog<bool>(
                 context: context,
                 builder: (confirmContext) => AlertDialog(
-                  title: const Text('Remove this fish from the batch?'),
+              backgroundColor: WebColors.surface,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Colors.white24)),
+              icon: Icon(Icons.delete_outline, color: WebColors.review),
+              title: Text('Remove this fish from the batch?'),
                   content: Text(
                     'Fish $fishNumber will be removed from this image’s measurements. The image and other fish will remain.',
                   ),
@@ -226,7 +240,10 @@ class _WebMyBatchesScreenState extends State<WebMyBatchesScreen> {
               final confirmed = await showDialog<bool>(
                 context: context,
                 builder: (confirmContext) => AlertDialog(
-                  title: const Text('Remove this image from the batch?'),
+              backgroundColor: WebColors.surface,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Colors.white24)),
+              icon: Icon(Icons.delete_outline, color: WebColors.review),
+              title: Text('Remove this image from the batch?'),
                   content: const Text(
                     'The image and all of its fish measurements will be permanently deleted.',
                   ),
@@ -264,7 +281,10 @@ class _WebMyBatchesScreenState extends State<WebMyBatchesScreen> {
               final confirmed = await showDialog<bool>(
                 context: context,
                 builder: (confirmContext) => AlertDialog(
-                  title: const Text('Reopen this completed batch?'),
+              backgroundColor: WebColors.surface,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Colors.white24)),
+              icon: Icon(Icons.lock_open, color: WebColors.accent),
+              title: Text('Reopen this completed batch?'),
                   content: const Text(
                     'Reopening makes the batch active so you can remove fish or images. This change will be added to your history.',
                   ),
@@ -293,6 +313,9 @@ class _WebMyBatchesScreenState extends State<WebMyBatchesScreen> {
             }
 
             return AlertDialog(
+              backgroundColor: WebColors.surface,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Colors.white24)),
+              icon: Icon(Icons.folder_open, color: WebColors.accent),
               title: Text(detail['name'] as String? ?? 'Batch details'),
               content: SizedBox(
                 width: 520,
@@ -311,7 +334,7 @@ class _WebMyBatchesScreenState extends State<WebMyBatchesScreen> {
                         runSpacing: 8,
                         children: [
                           Text('Average confidence: ${averageConfidence is num ? '${(averageConfidence * 100).toStringAsFixed(1)}%' : '—'}'),
-                          Text('Average category (most common): ${averageCategory ?? 'Needs review'}'),
+                          Text('Average category (most common): ${averageCategory ?? 'Unmeasured'}'),
                           if (detail['size_category_counts'] is Map)
                             Text(
                               (detail['size_category_counts'] as Map).entries
@@ -413,7 +436,10 @@ class _WebMyBatchesScreenState extends State<WebMyBatchesScreen> {
       await showDialog<void>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: Text('Batch image $index'),
+              backgroundColor: WebColors.surface,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Colors.white24)),
+              icon: Icon(Icons.folder_open, color: WebColors.accent),
+              title: Text('Batch image $index'),
           content: SizedBox(
             width: 560,
             child: InteractiveViewer(
@@ -443,12 +469,9 @@ class _WebMyBatchesScreenState extends State<WebMyBatchesScreen> {
     final query = _query.text.trim().toLowerCase();
     return _batches.where((batch) {
       final status = batch['status'] as String? ?? 'in_progress';
-      final count = batch['image_count'] as int? ?? 0;
-      final detections = batch['detections_count'] as int? ?? 0;
       final matchesFilter = switch (_filter) {
         'Active' => status != 'completed',
         'Completed' => status == 'completed',
-        'Needs Review' => count > detections,
         _ => true,
       };
       final matchesQuery = (batch['name'] as String? ?? '').toLowerCase().contains(query);
@@ -553,11 +576,9 @@ class _WebMyBatchesScreenState extends State<WebMyBatchesScreen> {
 
   Widget _batchCard(Map<String, dynamic> batch) {
     final complete = batch['status'] == 'completed';
-    final count = batch['image_count'] as int? ?? 0;
     final detections = batch['detections_count'] as int? ?? 0;
-    final averageConfidence = batch['average_confidence'];
-    final averageCategory = batch['average_size_category'] as String?;
-    return Container(
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 150),
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -566,6 +587,7 @@ class _WebMyBatchesScreenState extends State<WebMyBatchesScreen> {
         border: Border.all(color: Colors.white.withValues(alpha: .14)),
       ),
       child: InkWell(
+        hoverColor: WebColors.accent.withValues(alpha: .18),
         onTap: () => _showDetails(batch),
         borderRadius: BorderRadius.circular(12),
         child: Row(
@@ -577,7 +599,7 @@ class _WebMyBatchesScreenState extends State<WebMyBatchesScreen> {
               Text(batch['name'] as String? ?? 'Untitled batch', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
               const SizedBox(height: 5),
               Text(
-                '${_date(batch['created_at'])} · $count images · $detections tilapia · Avg confidence ${averageConfidence is num ? '${(averageConfidence * 100).toStringAsFixed(1)}%' : '—'} · Common size ${averageCategory ?? 'Needs review'}',
+                'Created ${_date(batch['created_at'])} · $detections tilapia',
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(color: WebColors.muted, fontSize: 12),
@@ -812,7 +834,7 @@ class _BatchImageCardState extends State<_BatchImageCard> {
   Widget _fishMeasurement(int index, Map<String, dynamic> detection) {
     final length = _dimension(detection, 'length_cm', 'length_mm');
     final width = _dimension(detection, 'width_cm', 'width_mm');
-    final category = detection['size_category']?.toString() ?? 'Needs review';
+    final category = detection['size_category']?.toString() ?? 'Unmeasured';
     final detectionIndex = detection['detection_index'] is int
         ? detection['detection_index'] as int
         : index;

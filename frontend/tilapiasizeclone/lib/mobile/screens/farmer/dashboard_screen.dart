@@ -72,15 +72,6 @@ class MobileDashboardScreen extends StatelessWidget {
             color: Color(0xFF5FD3A0),
           ),
         ),
-        _divider(),
-        const Expanded(
-          child: _Metric(
-            value: '0',
-            label: 'Need review',
-            icon: Icons.outlined_flag,
-            color: Color(0xFFFFC857),
-          ),
-        ),
       ],
     ),
   );

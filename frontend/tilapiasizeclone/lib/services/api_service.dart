@@ -97,8 +97,7 @@ class ApiService {
   static Future<Map<String, dynamic>> updateAdminUserRole({
     required int userId,
     required String role,
-  }) =>
-      _profileRequest('PATCH', '/admin/users/$userId/role', {'role': role});
+  }) => _profileRequest('PATCH', '/admin/users/$userId/role', {'role': role});
 
   static Future<Map<String, dynamic>> deleteAdminUser(int userId) =>
       _profileRequest('DELETE', '/admin/users/$userId');
@@ -112,7 +111,9 @@ class ApiService {
 
   /// Detects fish and estimates dimensions in centimeters using the fixed camera scale.
   /// Preview requests do not save to the database.
-  static Future<Map<String, dynamic>> detectTilapia(Uint8List imageBytes) async {
+  static Future<Map<String, dynamic>> detectTilapia(
+    Uint8List imageBytes,
+  ) async {
     final client = http.Client();
     late http.Response response;
     try {
@@ -289,10 +290,7 @@ class ApiService {
   }
 
   static Future<Map<String, dynamic>> completeBatch(int batchId) async {
-    final response = await _batchRequest(
-      'POST',
-      '/batches/$batchId/complete',
-    );
+    final response = await _batchRequest('POST', '/batches/$batchId/complete');
     if (response is! Map) {
       throw const ApiException(500, 'Unexpected batch response.');
     }
@@ -306,6 +304,13 @@ class ApiService {
     }
     return Map<String, dynamic>.from(response);
   }
+
+  static Future<void> deleteHistory(List<int> ids) async {
+    await _batchRequest('POST', '/batches/history/remove', {'ids': ids});
+  }
+
+  static Future<Map<String, dynamic>> savePhoto(Uint8List bytes) =>
+      _profileRequest('PUT', '/profile/photo', {'image': base64Encode(bytes)});
 
   static Future<void> deleteBatch(int batchId) async {
     await _batchRequest('DELETE', '/batches/$batchId');
@@ -351,12 +356,12 @@ class ApiService {
   }
 
   static Future<Map<String, dynamic>> updateProfile({
-    required String fullName,
+    String? fullName,
     String? username,
     required String farmName,
     required String farmLocation,
   }) => _profileRequest('PUT', '/profile', {
-    'full_name': fullName.trim(),
+    if (fullName != null) 'full_name': fullName.trim(),
     'username': username?.trim(),
     'farm_name': farmName.trim(),
     'farm_location': farmLocation.trim(),
@@ -424,7 +429,7 @@ class ApiService {
     if (Platform.isAndroid) {
       // This computer's current Wi-Fi address. Override it with
       // --dart-define=API_BASE_URL=http://<computer-ip>:8000 if it changes.
-      return '192.168.1.7:8000';
+      return '192.168.1.5:8000';
     }
 
     return 'http://127.0.0.1:8000';

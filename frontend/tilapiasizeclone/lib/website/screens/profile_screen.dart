@@ -1,19 +1,22 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../../services/api_service.dart';
 import '../../theme/web_colors.dart';
 import '../services/image_picker.dart';
-import '../services/image_selection.dart';
+
 
 class WebProfileScreen extends StatefulWidget {
   const WebProfileScreen({
     super.key,
     required this.account,
     required this.onLogout,
+    required this.onUpdated,
     required this.onAccountDeleted,
   });
 
   final Map<String, dynamic> account;
+  final ValueChanged<Map<String, dynamic>> onUpdated;
   final VoidCallback onLogout;
   final VoidCallback onAccountDeleted;
 
@@ -23,7 +26,6 @@ class WebProfileScreen extends StatefulWidget {
 
 class _WebProfileScreenState extends State<WebProfileScreen> {
   late Map<String, dynamic> _account = Map.of(widget.account);
-  late final _name = TextEditingController(text: _value('full_name'));
   late final _username = TextEditingController(text: _value('username'));
   late final _farmName = TextEditingController(text: _value('farm_name'));
   late final _location = TextEditingController(text: _value('farm_location'));
@@ -35,7 +37,7 @@ class _WebProfileScreenState extends State<WebProfileScreen> {
   bool _savingPassword = false;
   bool _deletingAccount = false;
   bool _showPasswords = false;
-  PickedWebImage? _profileImage;
+
   bool _pickingProfileImage = false;
   String? _profileMessage;
   String? _passwordMessage;
@@ -54,7 +56,6 @@ class _WebProfileScreenState extends State<WebProfileScreen> {
 
   @override
   void dispose() {
-    _name.dispose();
     _username.dispose();
     _farmName.dispose();
     _location.dispose();
@@ -72,7 +73,6 @@ class _WebProfileScreenState extends State<WebProfileScreen> {
       if (!mounted) return;
       setState(() {
         _account = result;
-        _name.text = _value('full_name');
         _username.text = _value('username');
         _farmName.text = _value('farm_name');
         _location.text = _value('farm_location');
@@ -97,12 +97,17 @@ class _WebProfileScreenState extends State<WebProfileScreen> {
     try {
       final picked = await pickWebImage();
       if (!mounted || picked == null) return;
-      setState(() => _profileImage = picked);
+      final result = await ApiService.savePhoto(picked.bytes);
+      if (!mounted) return;
+      setState(() => _account = result);
+      widget.onUpdated(result);
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          const SnackBar(content: Text('Profile photo preview updated.')),
+          const SnackBar(content: Text('Profile photo updated.')),
         );
+    } catch (_) {
+      if (mounted) _profileNotice('Could not save the profile photo.', isError: true);
     } finally {
       if (mounted) setState(() => _pickingProfileImage = false);
     }
@@ -110,17 +115,12 @@ class _WebProfileScreenState extends State<WebProfileScreen> {
 
   Future<void> _saveProfile() async {
     if (_savingProfile) return;
-    if (_name.text.trim().isEmpty) {
-      _profileNotice('Enter your full name.', isError: true);
-      return;
-    }
     setState(() {
       _savingProfile = true;
       _profileMessage = null;
     });
     try {
       final result = await ApiService.updateProfile(
-        fullName: _name.text,
         username: _username.text,
         farmName: _farmName.text,
         farmLocation: _location.text,
@@ -128,11 +128,11 @@ class _WebProfileScreenState extends State<WebProfileScreen> {
       if (!mounted) return;
       setState(() {
         _account = result;
-        _name.text = _value('full_name');
         _username.text = _value('username');
         _farmName.text = _value('farm_name');
         _location.text = _value('farm_location');
       });
+      widget.onUpdated(result);
       _profileNotice('Profile updated.');
     } on ApiException catch (error) {
       _profileNotice(error.message, isError: true);
@@ -182,7 +182,8 @@ class _WebProfileScreenState extends State<WebProfileScreen> {
       _currentPassword.clear();
       _newPassword.clear();
       _confirmPassword.clear();
-      _passwordNotice('Password updated.');
+      await ApiService.clearSession();
+      if (mounted) widget.onAccountDeleted();
     } on ApiException catch (error) {
       _passwordNotice(error.message, isError: true);
     } catch (_) {
@@ -298,7 +299,8 @@ class _WebProfileScreenState extends State<WebProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final fullName = _value('full_name');
+    final fullName = _value('username');
+    final photo = _account['avatar_image'] as String?;
     final initial = fullName.isEmpty
         ? null
         : fullName.characters.first.toUpperCase();
@@ -314,10 +316,10 @@ class _WebProfileScreenState extends State<WebProfileScreen> {
                   radius: 52,
                   backgroundColor: WebColors.card,
                   foregroundColor: Colors.white,
-                  backgroundImage: _profileImage == null
+                  backgroundImage: photo == null
                       ? null
-                      : MemoryImage(_profileImage!.bytes),
-                  child: _profileImage != null
+                      : MemoryImage(base64Decode(photo)),
+                  child: photo != null
                       ? null
                       : initial == null
                       ? const Icon(Icons.person_outline, size: 44)
@@ -361,7 +363,6 @@ class _WebProfileScreenState extends State<WebProfileScreen> {
           ],
         );
         final fullNameCard = _card('Account details', [
-          _input(_name, 'Full name'),
           _input(_username, 'Username (optional, unique)'),
           _input(_farmName, 'Farm name (optional)'),
           _input(_location, 'Farm location (optional)'),

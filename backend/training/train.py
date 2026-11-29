@@ -2,7 +2,7 @@ from pathlib import Path
 
 from ultralytics import YOLO
 
-BACKEND_ROOT = Path(__file__).resolve().parent
+BACKEND_ROOT = Path(__file__).resolve().parents[1]
 RUN_DIR = BACKEND_ROOT / "runs" / "detect" / "training" / "tilapia_hard_negatives"
 
 def main():

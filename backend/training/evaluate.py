@@ -2,7 +2,7 @@ from pathlib import Path
 
 from ultralytics import YOLO
 
-BACKEND_ROOT = Path(__file__).resolve().parent
+BACKEND_ROOT = Path(__file__).resolve().parents[1]
 
 def main():
 
@@ -13,11 +13,11 @@ def main():
     print("\n========== ONLINE DATASET ==========")
 
     online_model = YOLO(
-        "runs/detect/runs/detect/online_tilapia-3/weights/best.pt"
+        str(BACKEND_ROOT / "runs/detect/runs/detect/online_tilapia-3/weights/best.pt")
     )
 
     online_results = online_model.val(
-        data="datasets/online_dataset/data.yaml",
+        data=str(BACKEND_ROOT / "datasets/online_dataset/data.yaml"),
         split="test",
         device=0
     )

@@ -15,7 +15,7 @@ from app.database.connection import get_session
 from app.models.account_security import AuditEvent
 from app.models.batch import Batch, FishImage, MeasurementResult, SizeCategory
 from app.models.user import User
-from app.routers.inference import ALLOWED_REFERENCE_LENGTHS_CM, MAX_IMAGE_BYTES, analyze_image
+from app.routers.inference import ALLOWED_REFERENCE_LENGTHS_CM, MAX_IMAGE_BYTES, analyze_image, _size_category
 from app.routers.profile import current_user
 
 router = APIRouter(prefix="/batches", tags=["Batches"])
@@ -29,6 +29,18 @@ class BatchCreate(BaseModel):
 
 class BatchMove(BaseModel):
     target_batch_id: int
+
+
+def _saved_detection(result: MeasurementResult):
+    detection = json.loads(result.detection_json or "{}")
+    if isinstance(detection, dict) and str(detection.get("size_category")).strip().lower() in {"need review", "needs review"}:
+        length = detection.get("length_mm") or result.estimated_length_mm
+        if length is None:
+            length_cm = detection.get("length_cm") or result.estimated_length_cm
+            if length_cm is not None:
+                length = length_cm * 10
+        detection["size_category"] = _size_category(length) if length is not None else None
+    return detection
 
 
 def _owned_batch(batch_id: int, user: User, session: Session) -> Batch:
@@ -60,7 +72,7 @@ def _batch_payload(batch: Batch, session: Session) -> dict:
         )
         for result in results:
             try:
-                detection = json.loads(result.detection_json or "{}")
+                detection = _saved_detection(result)
             except (TypeError, json.JSONDecodeError):
                 continue
             if not isinstance(detection, dict):
@@ -128,7 +140,7 @@ def list_result_history(
         detections = []
         for measurement in measurements:
             try:
-                value = json.loads(measurement.detection_json or "{}")
+                value = _saved_detection(measurement)
             except (TypeError, json.JSONDecodeError):
                 continue
             if isinstance(value, dict) and measurement.processing_status in {
@@ -172,6 +184,7 @@ def list_batch_history(
         select(AuditEvent)
         .where(
             AuditEvent.user_id == user.id,
+            AuditEvent.hidden_from_history == False,
             AuditEvent.event_type.in_(
                 (
                     "batch_created", "batch_deleted", "batch_completed", "batch_reopened", "image_saved",
@@ -192,6 +205,20 @@ def list_batch_history(
         }
         for event in events
     ]
+
+
+class HistorySelection(BaseModel):
+    ids: list[int]
+
+
+@router.post("/history/remove")
+def remove_history(data: HistorySelection, user: User = Depends(current_user), session: Session = Depends(get_session)):
+    from sqlalchemy import update
+    session.exec(update(AuditEvent).where(
+        AuditEvent.user_id == user.id, AuditEvent.id.in_(data.ids)
+    ).values(hidden_from_history=True))
+    session.commit()
+    return {"removed": True}
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -246,7 +273,7 @@ def get_batch(
             }:
                 continue
             try:
-                detection = json.loads(item.detection_json or "{}")
+                detection = _saved_detection(item)
             except (TypeError, json.JSONDecodeError):
                 continue
             if isinstance(detection, dict):
@@ -271,7 +298,9 @@ def get_batch(
                     if first_result else None,
                     "size_category_id": first_result.size_category_id
                     if first_result else None,
-                    "size_category": session.get(SizeCategory, first_result.size_category_id).name
+                    "size_category": _size_category(first_result.estimated_length_mm)
+                    if first_result and first_result.estimated_length_mm is not None
+                    else session.get(SizeCategory, first_result.size_category_id).name
                     if first_result and first_result.size_category_id is not None
                     and session.get(SizeCategory, first_result.size_category_id) is not None
                     else None,

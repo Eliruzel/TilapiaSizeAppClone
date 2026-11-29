@@ -98,7 +98,7 @@ class _MobileMyBatchesScreenState extends State<MobileMyBatchesScreen> {
   Widget _filters() => SingleChildScrollView(
     scrollDirection: Axis.horizontal,
     child: Row(
-      children: ['All', 'Active', 'Needs Review', 'Completed'].map((value) {
+      children: ['All', 'Active', 'Completed'].map((value) {
         final selected = _filter == value;
         return Padding(
           padding: const EdgeInsets.only(right: 8),

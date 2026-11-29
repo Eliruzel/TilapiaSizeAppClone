@@ -18,6 +18,7 @@ class User(SQLModel, table=True):
     username: str = Field(default="", max_length=80, index=True)
     email: str = Field(unique=True, index=True)
     password_hash: str
+    avatar_image: str | None = None
     profile_picture_url: str | None = Field(default=None, max_length=500)
     account_status: str = Field(default="active", max_length=24)
     created_at: datetime = Field(default_factory=utc_now)

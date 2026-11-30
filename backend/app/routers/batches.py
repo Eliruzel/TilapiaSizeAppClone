@@ -300,8 +300,9 @@ def get_batch(
                     if first_result else None,
                     "size_category_id": first_result.size_category_id
                     if first_result else None,
-                    "size_category": _size_category(first_result.estimated_length_mm)
-                    if first_result and first_result.estimated_length_mm is not None
+                    "size_category": detections[0]["size_category"]
+                    if detections and detections[0].get("size_category") and first_result
+                    and detections[0]["detection_index"] == first_result.detection_index
                     else session.get(SizeCategory, first_result.size_category_id).name
                     if first_result and first_result.size_category_id is not None
                     and session.get(SizeCategory, first_result.size_category_id) is not None

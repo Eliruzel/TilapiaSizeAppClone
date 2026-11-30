@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/mobile_colors.dart';
+import '../../theme/web_colors.dart';
 
 /// Reusable bottom navigation for the mobile farmer area.
 class MobileBottomNav extends StatelessWidget {
@@ -15,8 +16,8 @@ class MobileBottomNav extends StatelessWidget {
   final ValueChanged<int> onDestinationSelected;
   final VoidCallback onCameraPressed;
 
-  static const _navy = MobileColors.surface;
-  static const _muted = Color(0xFF9CB2DF);
+  
+  
   static const _cyan = MobileColors.accent;
 
   @override
@@ -35,17 +36,17 @@ class MobileBottomNav extends StatelessWidget {
             child: Container(
               height: 68 + bottomInset,
               padding: EdgeInsets.only(bottom: bottomInset),
-              decoration: const BoxDecoration(
-                color: _navy,
+              decoration: BoxDecoration(
+                color: context.screenSurface,
                 borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
               ),
               child: Row(
                 children: [
-                  _item(0, Icons.dashboard_outlined, 'Dashboard'),
-                  _item(1, Icons.layers_outlined, 'My Batches'),
+                  _item(context, 0, Icons.dashboard_outlined, 'Dashboard'),
+                  _item(context, 1, Icons.layers_outlined, 'My Batches'),
                   const SizedBox(width: 64),
-                  _item(2, Icons.history, 'History'),
-                  _item(3, Icons.person_outline, 'Profile'),
+                  _item(context, 2, Icons.history, 'History'),
+                  _item(context, 3, Icons.person_outline, 'Profile'),
                 ],
               ),
             ),
@@ -65,14 +66,14 @@ class MobileBottomNav extends StatelessWidget {
                   height: 60,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    border: Border.all(color: _navy, width: 5),
+                    border: Border.all(color: context.screenSurface, width: 5),
                     gradient: const LinearGradient(
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                       colors: [Color(0xFF3CC6D3), Color(0xFF1F8FA0)],
                     ),
                   ),
-                  child: const Icon(Icons.camera_alt, semanticLabel: 'Open live camera', size: 30, color: Colors.white),
+                  child: Icon(Icons.camera_alt, semanticLabel: 'Open live camera', size: 30, color: context.screenInk),
                 ),
               ),
             ),
@@ -82,9 +83,9 @@ class MobileBottomNav extends StatelessWidget {
     );
   }
 
-  Widget _item(int index, IconData icon, String label) {
+  Widget _item(BuildContext context, int index, IconData icon, String label) {
     final selected = currentIndex == index;
-    final color = selected ? Colors.white : _muted;
+    final color = selected ? context.screenInk : context.screenMuted;
     return Expanded(
       child: InkWell(
         onTap: () => onDestinationSelected(index),

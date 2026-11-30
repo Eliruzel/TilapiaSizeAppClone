@@ -3,6 +3,13 @@ import 'package:flutter/material.dart';
 import 'mobile_colors.dart';
 
 abstract final class MobileTheme {
+  static final light = ThemeData(
+    useMaterial3: true,
+    fontFamily: 'Poppins',
+    scaffoldBackgroundColor: const Color(0xFFF5F8FC),
+    colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF007684)),
+  );
+
   static final data = ThemeData(
     useMaterial3: true,
     fontFamily: 'Poppins',
@@ -35,4 +42,14 @@ abstract final class MobileTheme {
       color: MobileColors.accent,
     ),
   );
+}
+
+class MobileAppearance extends InheritedWidget {
+  const MobileAppearance({super.key, required this.mode, required this.onChanged, required super.child});
+  final ThemeMode mode;
+  final ValueChanged<ThemeMode> onChanged;
+  static MobileAppearance? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<MobileAppearance>();
+  @override
+  bool updateShouldNotify(MobileAppearance oldWidget) => oldWidget.mode != mode;
 }

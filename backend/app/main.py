@@ -65,15 +65,17 @@ async def lifespan(app: FastAPI):
             "ALTER TABLE measurement_results ADD COLUMN IF NOT EXISTS detection_index INTEGER NOT NULL DEFAULT 0"
         ))
     with Session(engine) as session:
+        # Lower limits are inclusive and upper limits are exclusive.
         default_categories = [
             ("Small", 0.0, 20.0),
-            ("Medium", 21.0, 28.0),
+            ("Medium", 20.0, 29.0),
             ("Large", 29.0, None),
         ]
         for name, minimum, maximum in default_categories:
-            if session.exec(
+            category = session.exec(
                 select(SizeCategory).where(SizeCategory.name == name)
-            ).first() is None:
+            ).first()
+            if category is None:
                 session.add(
                     SizeCategory(
                         name=name,
@@ -81,6 +83,9 @@ async def lifespan(app: FastAPI):
                         max_length_cm=maximum,
                     )
                 )
+            else:
+                category.min_length_cm = minimum
+                category.max_length_cm = maximum
         session.commit()
     yield
 

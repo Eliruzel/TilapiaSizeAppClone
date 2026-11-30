@@ -1,8 +1,32 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:tilapiasizeclone/app.dart';
 
 void main() {
+  testWidgets('profile appearance switches modes and restores the choice', (tester) async {
+    FlutterSecureStorage.setMockInitialValues({'mobile_theme': 'dark'});
+    const app = TilapiaSizeApp(restoredAccount: {'username': 'Almonia'});
+    await tester.pumpWidget(app);
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    final selector = find.byType(DropdownButton<ThemeMode>);
+    for (final label in ['System', 'Light Mode']) {
+      await tester.ensureVisible(selector);
+      await tester.tap(selector);
+      await tester.pumpAndSettle();
+      expect(find.text('Dark mode'), findsNothing);
+      await tester.tap(find.text(label).last);
+      await tester.pumpAndSettle();
+    }
+    expect(tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode, ThemeMode.light);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(app);
+    await tester.pumpAndSettle();
+    expect(tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode, ThemeMode.light);
+    FlutterSecureStorage.setMockInitialValues({});
+  });
+
   testWidgets('mobile inspection and profile sit above Android navigation', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(360, 800);

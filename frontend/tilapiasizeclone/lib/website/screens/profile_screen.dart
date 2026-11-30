@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../services/api_service.dart';
 import '../../theme/web_colors.dart';
+import '../../theme/mobile_theme.dart';
 import '../services/image_picker.dart';
 
 
@@ -224,7 +225,7 @@ class _WebProfileScreenState extends State<WebProfileScreen> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          backgroundColor: WebColors.surface,
+          backgroundColor: context.screenSurface,
           title: const Text('Delete your account?'),
           content: SizedBox(
             width: 420,
@@ -232,9 +233,9 @@ class _WebProfileScreenState extends State<WebProfileScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
+                Text(
                   'This permanently deletes your profile, batches, images, measurements, and history. Enter your current password to verify this request.',
-                  style: TextStyle(color: WebColors.muted, height: 1.45),
+                  style: TextStyle(color: context.screenMuted, height: 1.45),
                 ),
                 const SizedBox(height: 14),
                 TextField(
@@ -326,6 +327,7 @@ class _WebProfileScreenState extends State<WebProfileScreen> {
         : fullName.characters.first.toUpperCase();
     return LayoutBuilder(
       builder: (context, constraints) {
+        final appearance = MobileAppearance.of(context);
         final twoColumns = constraints.maxWidth >= 900;
         final identity = Column(
           children: [
@@ -334,8 +336,8 @@ class _WebProfileScreenState extends State<WebProfileScreen> {
               children: [
                 CircleAvatar(
                   radius: 52,
-                  backgroundColor: WebColors.card,
-                  foregroundColor: Colors.white,
+                  backgroundColor: context.screenCard,
+                  foregroundColor: context.screenInk,
                   backgroundImage: photo == null
                       ? null
                       : MemoryImage(base64Decode(photo)),
@@ -359,7 +361,7 @@ class _WebProfileScreenState extends State<WebProfileScreen> {
                           )
                         : const Icon(Icons.edit_outlined, size: 18),
                     style: IconButton.styleFrom(
-                      backgroundColor: WebColors.accent,
+                      backgroundColor: context.screenAccent,
                       foregroundColor: Colors.white,
                       minimumSize: const Size(36, 36),
                     ),
@@ -370,15 +372,15 @@ class _WebProfileScreenState extends State<WebProfileScreen> {
             const SizedBox(height: 12),
             Text(
               fullName.isEmpty ? 'Your profile' : fullName,
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: context.screenInk,
                 fontSize: 19,
                 fontWeight: FontWeight.w700,
               ),
             ),
             Text(
               _value('email').isEmpty ? 'Email unavailable' : _value('email'),
-              style: const TextStyle(color: WebColors.muted, fontSize: 13),
+              style: TextStyle(color: context.screenMuted, fontSize: 13),
             ),
           ],
         );
@@ -405,10 +407,10 @@ class _WebProfileScreenState extends State<WebProfileScreen> {
               value: _showPasswords,
               onChanged: (value) =>
                   setState(() => _showPasswords = value ?? false),
-              activeColor: WebColors.accent,
-              title: const Text(
+              activeColor: context.screenAccent,
+              title: Text(
                 'Show passwords',
-                style: TextStyle(color: WebColors.muted, fontSize: 13),
+                style: TextStyle(color: context.screenMuted, fontSize: 13),
               ),
               controlAffinity: ListTileControlAffinity.leading,
             ),
@@ -430,6 +432,17 @@ class _WebProfileScreenState extends State<WebProfileScreen> {
                 padding: const EdgeInsets.only(top: 4, bottom: 20),
                 child: identity,
               ),
+              if (appearance != null) ...[
+                _card('Appearance', [DropdownButton<ThemeMode>(
+                  isExpanded: true, value: appearance.mode,
+                  items: const [
+                    DropdownMenuItem(value: ThemeMode.system, child: Text('System')),
+                    DropdownMenuItem(value: ThemeMode.light, child: Text('Light Mode')),
+                  ],
+                  onChanged: (mode) { if (mode != null) appearance.onChanged(mode); },
+                )]),
+                const SizedBox(height: 16),
+              ],
               if (_loading)
                 const Padding(
                   padding: EdgeInsets.all(12),
@@ -458,8 +471,8 @@ class _WebProfileScreenState extends State<WebProfileScreen> {
                     icon: const Icon(Icons.admin_panel_settings_outlined),
                     label: const Text('Admin Panel'),
                     style: FilledButton.styleFrom(
-                      backgroundColor: WebColors.card,
-                      foregroundColor: Colors.white,
+                      backgroundColor: context.screenCard,
+                      foregroundColor: context.screenInk,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
                   ),
@@ -473,18 +486,18 @@ class _WebProfileScreenState extends State<WebProfileScreen> {
                   icon: const Icon(Icons.logout),
                   label: const Text('Log out'),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.white,
-                    side: BorderSide(color: Colors.white.withValues(alpha: .2)),
+                    foregroundColor: context.screenInk,
+                    side: BorderSide(color: context.screenInk.withValues(alpha: .2)),
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
                 ),
               ),
               const SizedBox(height: 16),
               _card('Delete account', [
-                const Text(
+                Text(
                   'Deleting your account permanently removes your profile, batches, and history. This action cannot be undone.',
                   style: TextStyle(
-                    color: WebColors.muted,
+                    color: context.screenMuted,
                     fontSize: 13,
                     height: 1.5,
                   ),
@@ -530,10 +543,10 @@ class _WebProfileScreenState extends State<WebProfileScreen> {
     child: TextField(
       controller: controller,
       obscureText: password && !_showPasswords,
-      style: const TextStyle(color: Colors.white),
+      style: TextStyle(color: context.screenInk),
       decoration: InputDecoration(
         labelText: label,
-        labelStyle: const TextStyle(color: WebColors.muted),
+        labelStyle: TextStyle(color: context.screenMuted),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
       ),
     ),
@@ -544,12 +557,12 @@ class _WebProfileScreenState extends State<WebProfileScreen> {
         width: double.infinity,
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: .10),
+          color: context.screenInk.withValues(alpha: .10),
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
             color: danger
                 ? const Color(0x73FF7878)
-                : Colors.white.withValues(alpha: .14),
+                : context.screenInk.withValues(alpha: .14),
           ),
         ),
         child: Column(
@@ -558,7 +571,7 @@ class _WebProfileScreenState extends State<WebProfileScreen> {
             Text(
               title,
               style: TextStyle(
-                color: danger ? const Color(0xFFFF9D9D) : Colors.white,
+                color: danger ? Theme.of(context).colorScheme.error : context.screenInk,
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
               ),
@@ -575,7 +588,7 @@ class _WebProfileScreenState extends State<WebProfileScreen> {
         child: FilledButton(
           onPressed: onPressed,
           style: FilledButton.styleFrom(
-            backgroundColor: WebColors.accent,
+            backgroundColor: context.screenAccent,
             foregroundColor: Colors.white,
             padding: const EdgeInsets.symmetric(vertical: 14),
           ),
@@ -588,7 +601,7 @@ class _WebProfileScreenState extends State<WebProfileScreen> {
     child: Text(
       text,
       style: TextStyle(
-        color: error ? const Color(0xFFFF9D9D) : WebColors.completed,
+        color: error ? const Color(0xFFFF9D9D) : context.screenCompleted,
         fontSize: 12,
       ),
     ),

@@ -81,10 +81,10 @@ class _WebHistoryScreenState extends State<WebHistoryScreen> {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.only(bottom: 28),
       children: [
-        const Text('Your recent batch and account activity.', style: TextStyle(color: WebColors.muted, fontSize: 13)),
+        Text('Your recent batch and account activity.', style: TextStyle(color: context.screenMuted, fontSize: 13)),
         const SizedBox(height: 18),
         if (_loading)
-          const Padding(padding: EdgeInsets.all(48), child: Center(child: CircularProgressIndicator(color: WebColors.accent)))
+          Padding(padding: EdgeInsets.all(48), child: Center(child: CircularProgressIndicator(color: context.screenAccent)))
         else if (_error != null)
           _empty(Icons.cloud_off_outlined, 'Could not load history', _error!, TextButton(onPressed: _load, child: const Text('Try again')))
         else if (_events.isEmpty)
@@ -193,24 +193,24 @@ class _WebHistoryScreenState extends State<WebHistoryScreen> {
         ? Icons.set_meal_outlined
         : Icons.add_circle_outline;
     final color = isDeleted || isImageDeleted
-        ? WebColors.review
+        ? context.screenReview
         : isComplete || isReopened
-        ? WebColors.completed
+        ? context.screenCompleted
         : isPasswordReset || isPasswordChange || isUsernameChange
-        ? WebColors.review
-        : WebColors.accent;
+        ? context.screenReview
+        : context.screenAccent;
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Colors.white.withValues(alpha: .08), borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.white.withValues(alpha: .14))),
+      decoration: BoxDecoration(color: context.screenInk.withValues(alpha: .08), borderRadius: BorderRadius.circular(16), border: Border.all(color: context.screenInk.withValues(alpha: .14))),
       child: Row(
         children: [
           Container(width: 42, height: 42, decoration: BoxDecoration(color: color.withValues(alpha: .12), borderRadius: BorderRadius.circular(12)), child: Icon(icon, color: color)),
           const SizedBox(width: 14),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+            Text(title, style: TextStyle(color: context.screenInk, fontWeight: FontWeight.w700)),
             const SizedBox(height: 5),
-            Text('$batchName · $date', style: const TextStyle(color: WebColors.muted, fontSize: 12)),
+            Text('$batchName · $date', style: TextStyle(color: context.screenMuted, fontSize: 12)),
           ])),
           _status(
             isDeleted || isImageDeleted ? 'Deleted' : isComplete ? 'Completed' : isUsernameChange ? 'Updated' : isPasswordReset || isPasswordChange ? 'Security' : isImageSaved || isImageMoved ? 'Saved' : 'Created',
@@ -224,8 +224,8 @@ class _WebHistoryScreenState extends State<WebHistoryScreen> {
   Widget _empty(IconData icon, String title, String message, Widget? action) => Container(
     constraints: const BoxConstraints(minHeight: 240),
     padding: const EdgeInsets.all(24),
-    decoration: BoxDecoration(color: Colors.white.withValues(alpha: .08), borderRadius: BorderRadius.circular(18), border: Border.all(color: Colors.white.withValues(alpha: .14))),
-    child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(icon, color: WebColors.accent, size: 38), const SizedBox(height: 12), Text(title, style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700)), const SizedBox(height: 8), Text(message, textAlign: TextAlign.center, style: const TextStyle(color: WebColors.muted, fontSize: 13)), if (action != null) ...[const SizedBox(height: 8), action]])),
+    decoration: BoxDecoration(color: context.screenInk.withValues(alpha: .08), borderRadius: BorderRadius.circular(18), border: Border.all(color: context.screenInk.withValues(alpha: .14))),
+    child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(icon, color: context.screenAccent, size: 38), const SizedBox(height: 12), Text(title, style: TextStyle(color: context.screenInk, fontSize: 17, fontWeight: FontWeight.w700)), const SizedBox(height: 8), Text(message, textAlign: TextAlign.center, style: TextStyle(color: context.screenMuted, fontSize: 13)), if (action != null) ...[const SizedBox(height: 8), action]])),
   );
 
   Widget _status(String label, Color color) => Container(

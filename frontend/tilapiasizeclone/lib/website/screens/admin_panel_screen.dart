@@ -100,9 +100,9 @@ class _WebAdminPanelScreenState extends State<WebAdminPanelScreen> {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(20),
     decoration: BoxDecoration(
-      color: WebColors.surface.withValues(alpha: .88),
+      color: context.screenSurface.withValues(alpha: .88),
       borderRadius: BorderRadius.circular(18),
-      border: Border.all(color: Colors.white.withValues(alpha: .12)),
+      border: Border.all(color: context.screenInk.withValues(alpha: .12)),
     ),
     child: CustomScrollView(
       slivers: [
@@ -128,8 +128,8 @@ class _WebAdminPanelScreenState extends State<WebAdminPanelScreen> {
                     children: [
                       Text(
                         _showSecurity ? 'Login history' : 'Registered users',
-                        style: const TextStyle(
-                          color: Colors.white,
+                        style: TextStyle(
+                          color: context.screenInk,
                           fontWeight: FontWeight.w700,
                           fontSize: 20,
                         ),
@@ -139,8 +139,8 @@ class _WebAdminPanelScreenState extends State<WebAdminPanelScreen> {
                         _showSecurity
                             ? 'Latest 50 successful sign-ins.'
                             : 'View account details and assigned roles.',
-                        style: const TextStyle(
-                          color: WebColors.muted,
+                        style: TextStyle(
+                          color: context.screenMuted,
                           fontSize: 13,
                         ),
                       ),
@@ -152,7 +152,7 @@ class _WebAdminPanelScreenState extends State<WebAdminPanelScreen> {
                       ? 'Refresh login history'
                       : 'Refresh users',
                   onPressed: _loading ? null : _loadUsers,
-                  icon: const Icon(Icons.refresh, color: WebColors.accent),
+                  icon: Icon(Icons.refresh, color: context.screenAccent),
                 ),
               ],
             ),
@@ -160,10 +160,10 @@ class _WebAdminPanelScreenState extends State<WebAdminPanelScreen> {
           ],
         ),
         if (_loading)
-          const SliverFillRemaining(
+          SliverFillRemaining(
             hasScrollBody: false,
             child: Center(
-              child: CircularProgressIndicator(color: WebColors.accent),
+              child: CircularProgressIndicator(color: context.screenAccent),
             ),
           )
         else if (_error != null)
@@ -176,7 +176,7 @@ class _WebAdminPanelScreenState extends State<WebAdminPanelScreen> {
                   Text(
                     _error!,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: WebColors.review),
+                    style: TextStyle(color: context.screenReview),
                   ),
                   const SizedBox(height: 10),
                   OutlinedButton.icon(
@@ -197,8 +197,8 @@ class _WebAdminPanelScreenState extends State<WebAdminPanelScreen> {
               const SizedBox(height: 16),
               Text(
                 '${_visibleUsers.length} of ${_users.length} users',
-                style: const TextStyle(
-                  color: WebColors.muted,
+                style: TextStyle(
+                  color: context.screenMuted,
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
@@ -207,13 +207,13 @@ class _WebAdminPanelScreenState extends State<WebAdminPanelScreen> {
               TextField(
                 controller: _search,
                 onChanged: (_) => setState(() {}),
-                style: const TextStyle(color: Colors.white),
+                style: TextStyle(color: context.screenInk),
                 decoration: InputDecoration(
                   hintText: 'Search by name, username, email, or role',
-                  hintStyle: const TextStyle(color: WebColors.muted),
-                  prefixIcon: const Icon(Icons.search, color: WebColors.muted),
+                  hintStyle: TextStyle(color: context.screenMuted),
+                  prefixIcon: Icon(Icons.search, color: context.screenMuted),
                   filled: true,
-                  fillColor: Colors.white.withValues(alpha: .05),
+                  fillColor: context.screenInk.withValues(alpha: .05),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                     borderSide: BorderSide.none,
@@ -232,13 +232,13 @@ class _WebAdminPanelScreenState extends State<WebAdminPanelScreen> {
                         selected: selected,
                         showCheckmark: false,
                         onSelected: (_) => setState(() => _roleFilter = filter),
-                        selectedColor: WebColors.accent.withValues(alpha: .22),
+                        selectedColor: context.screenAccent.withValues(alpha: .22),
                         backgroundColor: Colors.transparent,
                         side: BorderSide(
-                          color: Colors.white.withValues(alpha: .14),
+                          color: context.screenInk.withValues(alpha: .14),
                         ),
                         labelStyle: TextStyle(
-                          color: selected ? Colors.white : WebColors.muted,
+                          color: selected ? Colors.white : context.screenMuted,
                           fontSize: 12,
                         ),
                       );
@@ -249,11 +249,11 @@ class _WebAdminPanelScreenState extends State<WebAdminPanelScreen> {
             ],
           ),
           if (_visibleUsers.isEmpty)
-            const SliverToBoxAdapter(
+            SliverToBoxAdapter(
               child: Center(
                 child: Text(
                   'No users match these filters.',
-                  style: TextStyle(color: WebColors.muted),
+                  style: TextStyle(color: context.screenMuted),
                 ),
               ),
             )
@@ -278,7 +278,7 @@ class _WebAdminPanelScreenState extends State<WebAdminPanelScreen> {
             events == null
                 ? 'Login history is unavailable on this server.'
                 : 'No sign-ins recorded yet.',
-            style: const TextStyle(color: WebColors.muted),
+            style: TextStyle(color: context.screenMuted),
           ),
         ),
       );
@@ -299,12 +299,12 @@ class _WebAdminPanelScreenState extends State<WebAdminPanelScreen> {
             ? ''
             : '${strings.formatMediumDate(local)} · ${strings.formatTimeOfDay(TimeOfDay.fromDateTime(local))}';
         return ListTile(
-          leading: const Icon(Icons.login, color: WebColors.accent),
+          leading: Icon(Icons.login, color: context.screenAccent),
           title: Text(
             event['account'] as String,
-            style: const TextStyle(color: Colors.white),
+            style: TextStyle(color: context.screenInk),
           ),
-          subtitle: Text(time, style: const TextStyle(color: WebColors.muted)),
+          subtitle: Text(time, style: TextStyle(color: context.screenMuted)),
         );
       },
     );
@@ -328,7 +328,7 @@ class _WebAdminPanelScreenState extends State<WebAdminPanelScreen> {
                   : '—',
               'Across $confidenceCount fish detections',
               Icons.track_changes_outlined,
-              WebColors.accent,
+              context.screenAccent,
             ),
           ),
           const SizedBox(width: 12),
@@ -340,7 +340,7 @@ class _WebAdminPanelScreenState extends State<WebAdminPanelScreen> {
                   : '—',
               'Length × width across $measuredCount measured fish',
               Icons.straighten,
-              WebColors.completed,
+              context.screenCompleted,
             ),
           ),
         ],
@@ -357,9 +357,9 @@ class _WebAdminPanelScreenState extends State<WebAdminPanelScreen> {
   ) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
     decoration: BoxDecoration(
-      color: Colors.white.withValues(alpha: .055),
+      color: context.screenInk.withValues(alpha: .055),
       borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: Colors.white.withValues(alpha: .08)),
+      border: Border.all(color: context.screenInk.withValues(alpha: .08)),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -368,13 +368,13 @@ class _WebAdminPanelScreenState extends State<WebAdminPanelScreen> {
         const SizedBox(height: 8),
         Text(
           title,
-          style: const TextStyle(color: WebColors.muted, fontSize: 12),
+          style: TextStyle(color: context.screenMuted, fontSize: 12),
         ),
         const SizedBox(height: 4),
         Text(
           value,
-          style: const TextStyle(
-            color: Colors.white,
+          style: TextStyle(
+            color: context.screenInk,
             fontSize: 20,
             fontWeight: FontWeight.w700,
           ),
@@ -382,7 +382,7 @@ class _WebAdminPanelScreenState extends State<WebAdminPanelScreen> {
         const SizedBox(height: 4),
         Text(
           note,
-          style: const TextStyle(color: WebColors.muted, fontSize: 11),
+          style: TextStyle(color: context.screenMuted, fontSize: 11),
         ),
       ],
     ),
@@ -401,15 +401,15 @@ class _WebAdminPanelScreenState extends State<WebAdminPanelScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: .055),
+        color: context.screenInk.withValues(alpha: .055),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.white.withValues(alpha: .08)),
+        border: Border.all(color: context.screenInk.withValues(alpha: .08)),
       ),
       child: Row(
         children: [
           CircleAvatar(
-            backgroundColor: WebColors.accent.withValues(alpha: .15),
-            foregroundColor: WebColors.accent,
+            backgroundColor: context.screenAccent.withValues(alpha: .15),
+            foregroundColor: context.screenAccent,
             child: Text(
               name != null && name.isNotEmpty ? name[0].toUpperCase() : '?',
             ),
@@ -421,8 +421,8 @@ class _WebAdminPanelScreenState extends State<WebAdminPanelScreen> {
               children: [
                 Text(
                   name == null || name.isEmpty ? 'Unnamed user' : name,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: context.screenInk,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -431,7 +431,7 @@ class _WebAdminPanelScreenState extends State<WebAdminPanelScreen> {
                   [if (username.isNotEmpty) '@$username', email].join(' · '),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: WebColors.muted, fontSize: 12),
+                  style: TextStyle(color: context.screenMuted, fontSize: 12),
                 ),
               ],
             ),
@@ -442,7 +442,7 @@ class _WebAdminPanelScreenState extends State<WebAdminPanelScreen> {
             children: [
               _badge(
                 roleLabel,
-                isAdmin ? WebColors.accent : WebColors.completed,
+                isAdmin ? context.screenAccent : context.screenCompleted,
               ),
               const SizedBox(height: 5),
               Text(
@@ -450,7 +450,7 @@ class _WebAdminPanelScreenState extends State<WebAdminPanelScreen> {
                     ? 'Active'
                     : (user['account_status']?.toString() ?? 'Unknown'),
                 style: TextStyle(
-                  color: active ? WebColors.completed : WebColors.review,
+                  color: active ? context.screenCompleted : context.screenReview,
                   fontSize: 10,
                 ),
               ),
@@ -459,7 +459,7 @@ class _WebAdminPanelScreenState extends State<WebAdminPanelScreen> {
           if (!isCurrentAdmin)
             PopupMenuButton<String>(
               tooltip: 'Manage user',
-              icon: const Icon(Icons.more_vert, color: WebColors.muted),
+              icon: Icon(Icons.more_vert, color: context.screenMuted),
               onSelected: (action) {
                 if (action == 'role') _changeUserRole(user);
                 if (action == 'delete') _deleteUser(user);
@@ -476,11 +476,11 @@ class _WebAdminPanelScreenState extends State<WebAdminPanelScreen> {
               ],
             )
           else
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(horizontal: 8),
               child: Text(
                 'You',
-                style: TextStyle(color: WebColors.muted, fontSize: 11),
+                style: TextStyle(color: context.screenMuted, fontSize: 11),
               ),
             ),
         ],
@@ -499,7 +499,7 @@ class _WebAdminPanelScreenState extends State<WebAdminPanelScreen> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          backgroundColor: WebColors.surface,
+          backgroundColor: context.screenSurface,
           title: const Text('Change user role'),
           content: SizedBox(
             width: 380,
@@ -509,12 +509,12 @@ class _WebAdminPanelScreenState extends State<WebAdminPanelScreen> {
               children: [
                 Text(
                   'Choose a role for ${user['full_name'] ?? 'this user'}.',
-                  style: const TextStyle(color: WebColors.muted),
+                  style: TextStyle(color: context.screenMuted),
                 ),
                 const SizedBox(height: 14),
                 DropdownButtonFormField<String>(
                   value: selectedRole,
-                  dropdownColor: WebColors.surface,
+                  dropdownColor: context.screenSurface,
                   decoration: const InputDecoration(labelText: 'Role'),
                   items: const [
                     DropdownMenuItem(value: 'farmer', child: Text('Farmer')),
@@ -566,7 +566,7 @@ class _WebAdminPanelScreenState extends State<WebAdminPanelScreen> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          backgroundColor: WebColors.surface,
+          backgroundColor: context.screenSurface,
           title: const Text('Delete this account?'),
           content: SizedBox(
             width: 440,
@@ -576,7 +576,7 @@ class _WebAdminPanelScreenState extends State<WebAdminPanelScreen> {
               children: [
                 Text(
                   'This permanently removes ${user['full_name'] ?? 'this user'}, their batches, images, measurements, and history. To verify, type their email address.',
-                  style: const TextStyle(color: WebColors.muted, height: 1.45),
+                  style: TextStyle(color: context.screenMuted, height: 1.45),
                 ),
                 const SizedBox(height: 14),
                 TextField(

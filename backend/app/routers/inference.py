@@ -52,9 +52,9 @@ ARUCO_MARKER_SIDE_MM = float(os.getenv("TILAPIA_ARUCO_MARKER_SIDE_MM", "50"))
 
 
 def _size_category(length_mm: float) -> str:
-    if length_mm <= 200:
+    if length_mm < 200:
         return "Small"
-    if length_mm <= 280:
+    if length_mm < 290:
         return "Medium"
     return "Large"
 

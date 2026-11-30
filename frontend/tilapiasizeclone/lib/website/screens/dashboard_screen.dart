@@ -158,10 +158,10 @@ class _WebDashboardScreenState extends State<WebDashboardScreen> {
           borderRadius: BorderRadius.circular(20),
           side: const BorderSide(color: Colors.white24),
         ),
-        title: const Row(children: [
-          Icon(Icons.folder_open_rounded, color: WebColors.accent),
+        title: Row(children: [
+          Icon(Icons.folder_open_rounded, color: context.screenAccent),
           SizedBox(width: 12),
-          Expanded(child: Text('Save to batch', style: TextStyle(color: Colors.white))),
+          Expanded(child: Text('Save to batch', style: TextStyle(color: context.screenInk))),
         ]),
         content: SizedBox(
           width: 420,
@@ -172,32 +172,32 @@ class _WebDashboardScreenState extends State<WebDashboardScreen> {
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: WebColors.accent.withValues(alpha: .10),
+                  color: context.screenAccent.withValues(alpha: .10),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Row(children: [
-                  const Icon(Icons.image_outlined, color: WebColors.accent),
+                  Icon(Icons.image_outlined, color: context.screenAccent),
                   const SizedBox(width: 12),
                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(image.name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-                    Text('${_detections.length} fish measured', style: const TextStyle(color: WebColors.muted)),
+                        style: TextStyle(color: context.screenInk, fontWeight: FontWeight.w600)),
+                    Text('${_detections.length} fish measured', style: TextStyle(color: context.screenMuted)),
                   ])),
                 ]),
               ),
               const SizedBox(height: 18),
-              const Text('Choose a batch to save this inspection.',
-                  style: TextStyle(color: WebColors.muted)),
+              Text('Choose a batch to save this inspection.',
+                  style: TextStyle(color: context.screenMuted)),
               for (final batch in activeBatches)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: ListTile(
-                    tileColor: Colors.white.withValues(alpha: .07),
+                    tileColor: context.screenInk.withValues(alpha: .07),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    leading: const Icon(Icons.folder_outlined, color: WebColors.accent),
-                    trailing: const Icon(Icons.chevron_right, color: WebColors.muted),
+                    leading: Icon(Icons.folder_outlined, color: context.screenAccent),
+                    trailing: Icon(Icons.chevron_right, color: context.screenMuted),
                     title: Text(batch['name'] as String? ?? 'Untitled batch',
-                        style: const TextStyle(color: Colors.white)),
+                        style: TextStyle(color: context.screenInk)),
                     onTap: () => Navigator.pop(dialogContext, batch['id'] as int),
                   ),
                 ),
@@ -206,8 +206,8 @@ class _WebDashboardScreenState extends State<WebDashboardScreen> {
                 onPressed: () => Navigator.pop(dialogContext, -1),
                 icon: const Icon(Icons.create_new_folder_outlined),
                 label: const Text('Create a new batch'),
-                style: OutlinedButton.styleFrom(foregroundColor: WebColors.accent,
-                    side: const BorderSide(color: WebColors.accent)),
+                style: OutlinedButton.styleFrom(foregroundColor: context.screenAccent,
+                    side: BorderSide(color: context.screenAccent)),
               ),
             ],
           ),
@@ -215,7 +215,7 @@ class _WebDashboardScreenState extends State<WebDashboardScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel', style: TextStyle(color: WebColors.muted)),
+            child: Text('Cancel', style: TextStyle(color: context.screenMuted)),
           ),
         ],
       ),
@@ -353,12 +353,12 @@ class _WebDashboardScreenState extends State<WebDashboardScreen> {
         width: 42,
         height: 42,
         decoration: BoxDecoration(
-          color: WebColors.accent.withValues(alpha: .12),
+          color: context.screenAccent.withValues(alpha: .12),
           borderRadius: BorderRadius.circular(12),
         ),
-        child: const Icon(
+        child: Icon(
           Icons.center_focus_weak_outlined,
-          color: WebColors.accent,
+          color: context.screenAccent,
         ),
       ),
       const SizedBox(width: 12),
@@ -369,15 +369,15 @@ class _WebDashboardScreenState extends State<WebDashboardScreen> {
             Text(
               'Size Inspection',
               style: TextStyle(
-                color: Colors.white,
+                color: context.screenInk,
                 fontSize: compact ? 19 : 22,
                 fontWeight: FontWeight.w700,
               ),
             ),
             const SizedBox(height: 3),
-            const Text(
+            Text(
               'Measure your tilapia’s size with the camera 30 cm above the fish.',
-              style: TextStyle(color: WebColors.muted, fontSize: 13),
+              style: TextStyle(color: context.screenMuted, fontSize: 13),
             ),
           ],
         ),
@@ -386,17 +386,17 @@ class _WebDashboardScreenState extends State<WebDashboardScreen> {
       Container(
         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: .10),
+          color: context.screenInk.withValues(alpha: .10),
           borderRadius: BorderRadius.circular(20),
         ),
-        child: const Row(
+        child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.circle, size: 7, color: WebColors.accent),
+            Icon(Icons.circle, size: 7, color: context.screenAccent),
             SizedBox(width: 6),
             Text(
               'Tilapia only',
-              style: TextStyle(color: WebColors.muted, fontSize: 11),
+              style: TextStyle(color: context.screenMuted, fontSize: 11),
             ),
           ],
         ),
@@ -407,9 +407,9 @@ class _WebDashboardScreenState extends State<WebDashboardScreen> {
   Widget _sizeInspectionBlock(bool compact) => Container(
     padding: EdgeInsets.all(compact ? 14 : 18),
     decoration: BoxDecoration(
-      color: Colors.white.withValues(alpha: .08),
+      color: context.screenInk.withValues(alpha: .08),
       borderRadius: BorderRadius.circular(18),
-      border: Border.all(color: Colors.white.withValues(alpha: .14)),
+      border: Border.all(color: context.screenInk.withValues(alpha: .14)),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -436,12 +436,12 @@ class _WebDashboardScreenState extends State<WebDashboardScreen> {
               borderRadius: BorderRadius.circular(10),
               border: Border.all(color: Colors.redAccent.withValues(alpha: .35)),
             ),
-            child: Semantics(liveRegion: true, child: Text(_analysisError!, style: const TextStyle(color: Colors.white, fontSize: 13))),
+            child: Semantics(liveRegion: true, child: Text(_analysisError!, style: TextStyle(color: context.screenInk, fontSize: 13))),
           ),
         if (image == null)
           CustomPaint(
             painter: _DashedBorderPainter(
-              color: Colors.white.withValues(alpha: .32),
+              color: context.screenInk.withValues(alpha: .32),
             ),
             child: Material(
               color: Colors.transparent,
@@ -460,20 +460,20 @@ class _WebDashboardScreenState extends State<WebDashboardScreen> {
                             width: 52,
                             height: 52,
                             decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: .08),
+                              color: context.screenInk.withValues(alpha: .08),
                               borderRadius: BorderRadius.circular(15),
                             ),
                             child: _picking
-                                ? const Padding(
+                                ? Padding(
                                     padding: EdgeInsets.all(15),
                                     child: CircularProgressIndicator(
                                       strokeWidth: 2,
-                                      color: WebColors.accent,
+                                      color: context.screenAccent,
                                     ),
                                   )
-                                : const Icon(
+                                : Icon(
                                     Icons.upload_file_outlined,
-                                    color: WebColors.accent,
+                                    color: context.screenAccent,
                                     size: 27,
                                   ),
                           ),
@@ -483,8 +483,8 @@ class _WebDashboardScreenState extends State<WebDashboardScreen> {
                                 ? 'Opening your files…'
                                 : 'Choose an image to inspect',
                             textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              color: Colors.white,
+                            style: TextStyle(
+                              color: context.screenInk,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -493,7 +493,7 @@ class _WebDashboardScreenState extends State<WebDashboardScreen> {
                             widget.inspectionOnly ? 'Tap to choose a tilapia photo' : 'Drag a tilapia photo here or click to browse',
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                              color: WebColors.muted,
+                              color: context.screenMuted,
                               fontSize: 12,
                             ),
                           ),
@@ -539,9 +539,9 @@ class _WebDashboardScreenState extends State<WebDashboardScreen> {
           const SizedBox(height: 10),
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.image_outlined,
-                color: WebColors.accent,
+                color: context.screenAccent,
                 size: 18,
               ),
               const SizedBox(width: 8),
@@ -550,7 +550,7 @@ class _WebDashboardScreenState extends State<WebDashboardScreen> {
                   image.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: WebColors.muted),
+                  style: TextStyle(color: context.screenMuted),
                 ),
               ),
               TextButton.icon(
@@ -569,7 +569,7 @@ class _WebDashboardScreenState extends State<WebDashboardScreen> {
                         _detectionCheck = null;
                         _analysisError = null;
                       }),
-                icon: const Icon(Icons.close, color: WebColors.muted),
+                icon: Icon(Icons.close, color: context.screenMuted),
               ),
             ],
           ),
@@ -577,12 +577,12 @@ class _WebDashboardScreenState extends State<WebDashboardScreen> {
         if (image != null) ...[
         if (_analyzing) ...[
           const SizedBox(height: 14),
-          const LinearProgressIndicator(minHeight: 3, color: WebColors.accent),
+          LinearProgressIndicator(minHeight: 3, color: context.screenAccent),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Detecting tilapia and estimating its size in centimeters…',
             textAlign: TextAlign.center,
-            style: TextStyle(color: WebColors.muted, fontSize: 12),
+            style: TextStyle(color: context.screenMuted, fontSize: 12),
           ),
         ],
         const SizedBox(height: 14),
@@ -610,7 +610,7 @@ class _WebDashboardScreenState extends State<WebDashboardScreen> {
         child: Container(
           color: Colors.black87,
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-          child: Text('Fish ${index + 1}', style: const TextStyle(color: Colors.white, fontSize: 12)),
+          child: Text('Fish ${index + 1}', style: TextStyle(color: context.screenInk, fontSize: 12)),
         ),
       ),
     ];
@@ -625,9 +625,9 @@ class _WebDashboardScreenState extends State<WebDashboardScreen> {
     return Container(
       padding: EdgeInsets.all(compact ? 15 : 18),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: .08),
+        color: context.screenInk.withValues(alpha: .08),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Colors.white.withValues(alpha: .14)),
+        border: Border.all(color: context.screenInk.withValues(alpha: .14)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -638,43 +638,43 @@ class _WebDashboardScreenState extends State<WebDashboardScreen> {
                 width: 34,
                 height: 34,
                 decoration: BoxDecoration(
-                  color: WebColors.accent.withValues(alpha: .12),
+                  color: context.screenAccent.withValues(alpha: .12),
                   borderRadius: BorderRadius.circular(11),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.fact_check_outlined,
                   size: 19,
-                  color: WebColors.accent,
+                  color: context.screenAccent,
                 ),
               ),
               const SizedBox(width: 10),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Inspection result',
                   style: TextStyle(
-                    color: Colors.white,
+                    color: context.screenInk,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
               if (showMeasurements)
-                _statusChip(label: 'Tilapia found', color: WebColors.accent),
+                _statusChip(label: 'Tilapia found', color: context.screenAccent),
             ],
           ),
           if (showMeasurements) ...[
             const SizedBox(height: 17),
             Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
                     'Tilapia detected',
-                    style: TextStyle(color: WebColors.muted, fontSize: 13),
+                    style: TextStyle(color: context.screenMuted, fontSize: 13),
                   ),
                 ),
                 Text(
                   count?.toString() ?? '—',
                   style: TextStyle(
-                    color: WebColors.accent.withValues(alpha: .8),
+                    color: context.screenAccent.withValues(alpha: .8),
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
                   ),
@@ -692,7 +692,7 @@ class _WebDashboardScreenState extends State<WebDashboardScreen> {
                     : const Icon(Icons.folder_outlined, size: 18),
                 label: Text(_saving ? 'Saving…' : 'Save to batch'),
                 style: FilledButton.styleFrom(
-                  backgroundColor: WebColors.accent,
+                  backgroundColor: context.screenAccent,
                   foregroundColor: WebColors.background,
                   minimumSize: const Size(148, 44),
                   padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
@@ -707,7 +707,7 @@ class _WebDashboardScreenState extends State<WebDashboardScreen> {
                   : _measurementReady
                   ? 'Automatic size estimates are ready. Saving is optional.'
                   : 'Upload an image of a tilapia to continue.',
-              style: const TextStyle(color: WebColors.muted, fontSize: 12),
+              style: TextStyle(color: context.screenMuted, fontSize: 12),
             ),
             if (_measurementReady) ...[
               const SizedBox(height: 6),
@@ -719,8 +719,8 @@ class _WebDashboardScreenState extends State<WebDashboardScreen> {
                   'image_reference' => 'Scale measured from the ruler in this photo.',
                   _ => 'Estimated using the default camera scale.',
                 },
-                style: const TextStyle(
-                  color: WebColors.muted,
+                style: TextStyle(
+                  color: context.screenMuted,
                   fontSize: 11,
                 ),
               ),
@@ -735,7 +735,7 @@ class _WebDashboardScreenState extends State<WebDashboardScreen> {
     if (_detections.isEmpty) {
       return Text(
         _analysisError ?? 'Please upload an image of a tilapia.',
-        style: const TextStyle(color: WebColors.muted, fontSize: 13),
+        style: TextStyle(color: context.screenMuted, fontSize: 13),
       );
     }
     return Column(
@@ -748,15 +748,15 @@ class _WebDashboardScreenState extends State<WebDashboardScreen> {
               Expanded(
                 child: Text(
                   'Fish ${index + 1}',
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: context.screenInk,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
               _statusChip(
                 label: 'Category: ${_detections[index]['size_category'] ?? 'Unmeasured'}',
-                color: WebColors.accent,
+                color: context.screenAccent,
               ),
             ],
           ),
@@ -766,16 +766,16 @@ class _WebDashboardScreenState extends State<WebDashboardScreen> {
                     _detections[index]['width_cm'] is num
                 ? 'Estimated length ${(_detections[index]['length_cm'] as num).toStringAsFixed(1)} cm\nEstimated width ${(_detections[index]['width_cm'] as num).toStringAsFixed(1)} cm'
                 : 'Could not estimate dimensions for this fish.',
-            style: const TextStyle(color: WebColors.muted, fontSize: 12),
+            style: TextStyle(color: context.screenMuted, fontSize: 12),
           ),
           if (_detections[index]['confidence'] case final num confidence) ...[
             const SizedBox(height: 8),
             Text('Detection confidence  ${(confidence * 100).toStringAsFixed(1)}%',
-                style: const TextStyle(color: Colors.white, fontSize: 12)),
+                style: TextStyle(color: context.screenInk, fontSize: 12)),
             const SizedBox(height: 4),
             LinearProgressIndicator(
               value: confidence.clamp(0, 1).toDouble(),
-              color: WebColors.accent,
+              color: context.screenAccent,
               backgroundColor: Colors.white12,
               minHeight: 5,
             ),
@@ -807,9 +807,9 @@ class _WebDashboardScreenState extends State<WebDashboardScreen> {
     final complete = _batches.where((batch) => batch['status'] == 'completed').length;
     if (widget.inspectionOnly) {
       return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Expanded(child: _summaryCard('Active', '$active', 'Active batches', Icons.layers_outlined, WebColors.accent)),
+        Expanded(child: _summaryCard('Active', '$active', 'Active batches', Icons.layers_outlined, context.screenAccent)),
         const SizedBox(width: 12),
-        Expanded(child: _summaryCard('Completed', '$complete', 'Completed batches', Icons.check_circle_outline, WebColors.completed)),
+        Expanded(child: _summaryCard('Completed', '$complete', 'Completed batches', Icons.check_circle_outline, context.screenCompleted)),
       ]);
     }
     final lengths = _resultHistory.map((item) => item['length_cm']).whereType<num>().toList();
@@ -822,10 +822,10 @@ class _WebDashboardScreenState extends State<WebDashboardScreen> {
       final columns = constraints.maxWidth < 620 ? 2 : 4;
       final cardWidth = (constraints.maxWidth - (columns - 1) * 12) / columns;
       final cards = [
-        _summaryCard('Total Active', '$active', 'Active batches', Icons.monitor_heart_outlined, WebColors.accent),
-        _summaryCard('Total Completed', '$complete', 'Completed batches', Icons.check_circle_outline, WebColors.completed),
-        if (!widget.inspectionOnly) _summaryCard('Avg. Size', avgLength == null || avgWidth == null ? '—' : '${avgLength.toStringAsFixed(1)} × ${avgWidth.toStringAsFixed(1)} cm', '${_resultHistory.length} saved scans', Icons.straighten, WebColors.accent),
-        if (!widget.inspectionOnly) _summaryCard('Avg. Confidence', avgConfidence == null ? '—' : '${(avgConfidence * 100).toStringAsFixed(1)}%', 'Across saved scans', Icons.track_changes_outlined, WebColors.accent),
+        _summaryCard('Total Active', '$active', 'Active batches', Icons.monitor_heart_outlined, context.screenAccent),
+        _summaryCard('Total Completed', '$complete', 'Completed batches', Icons.check_circle_outline, context.screenCompleted),
+        if (!widget.inspectionOnly) _summaryCard('Avg. Size', avgLength == null || avgWidth == null ? '—' : '${avgLength.toStringAsFixed(1)} × ${avgWidth.toStringAsFixed(1)} cm', '${_resultHistory.length} saved scans', Icons.straighten, context.screenAccent),
+        if (!widget.inspectionOnly) _summaryCard('Avg. Confidence', avgConfidence == null ? '—' : '${(avgConfidence * 100).toStringAsFixed(1)}%', 'Across saved scans', Icons.track_changes_outlined, context.screenAccent),
       ];
       return GridView.count(
         crossAxisCount: columns,
@@ -844,34 +844,34 @@ class _WebDashboardScreenState extends State<WebDashboardScreen> {
   Widget _summaryCard(String label, String value, String note, IconData icon, Color color) => Container(
     padding: const EdgeInsets.all(16),
     decoration: BoxDecoration(
-      color: WebColors.surface.withValues(alpha: .88),
+      color: context.screenSurface.withValues(alpha: .88),
       borderRadius: BorderRadius.circular(18),
-      border: Border.all(color: Colors.white.withValues(alpha: .12)),
+      border: Border.all(color: context.screenInk.withValues(alpha: .12)),
     ),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [Expanded(child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 13))), Container(width: 32, height: 32, decoration: BoxDecoration(color: color.withValues(alpha: .15), borderRadius: BorderRadius.circular(10)), child: Icon(icon, color: color, size: 18))]),
+      Row(children: [Expanded(child: Text(label, style: TextStyle(color: context.screenInk, fontSize: 13))), Container(width: 32, height: 32, decoration: BoxDecoration(color: color.withValues(alpha: .15), borderRadius: BorderRadius.circular(10)), child: Icon(icon, color: color, size: 18))]),
       const SizedBox(height: 6),
-      FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(value, style: const TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w600))),
+      FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(value, style: TextStyle(color: context.screenInk, fontSize: 23, fontWeight: FontWeight.w600))),
       const SizedBox(height: 2),
-      Text(note, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: WebColors.muted, fontSize: 11)),
+      Text(note, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: context.screenMuted, fontSize: 11)),
     ]),
   );
 
   Widget _summaryDivider() => Container(
     width: 1,
     height: 56,
-    color: Colors.white.withValues(alpha: .18),
+    color: context.screenInk.withValues(alpha: .18),
   );
 
   Widget _recentBatches(BuildContext context, bool compact) => Column(
     children: [
       Row(
         children: [
-          const Expanded(
+          Expanded(
             child: Text(
               'Recent batches',
               style: TextStyle(
-                color: Colors.white,
+                color: context.screenInk,
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
               ),
@@ -895,13 +895,13 @@ class _WebDashboardScreenState extends State<WebDashboardScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         width: double.infinity,
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: .08),
+          color: context.screenInk.withValues(alpha: .08),
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: Colors.white.withValues(alpha: .14)),
+          border: Border.all(color: context.screenInk.withValues(alpha: .14)),
         ),
         child: _batches.isEmpty
-            ? const Center(
-                child: Text('No batches yet. Analyze an image to create your first batch.', textAlign: TextAlign.center, style: TextStyle(color: WebColors.muted, fontSize: 13)),
+            ? Center(
+                child: Text('No batches yet. Analyze an image to create your first batch.', textAlign: TextAlign.center, style: TextStyle(color: context.screenMuted, fontSize: 13)),
               )
             : Column(
                 children: _batches.take(3).map((batch) {
@@ -910,13 +910,13 @@ class _WebDashboardScreenState extends State<WebDashboardScreen> {
                     padding: const EdgeInsets.symmetric(vertical: 9),
                     child: Row(
                       children: [
-                        const Icon(Icons.set_meal_outlined, color: WebColors.accent, size: 20),
+                        Icon(Icons.set_meal_outlined, color: context.screenAccent, size: 20),
                         const SizedBox(width: 12),
-                        Expanded(child: Text(batch['name'] as String? ?? 'Untitled batch', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                        Expanded(child: Text(batch['name'] as String? ?? 'Untitled batch', style: TextStyle(color: context.screenInk, fontWeight: FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis)),
                         const SizedBox(width: 10),
-                        Text('$count images', style: const TextStyle(color: WebColors.muted, fontSize: 12)),
+                        Text('$count images', style: TextStyle(color: context.screenMuted, fontSize: 12)),
                         const SizedBox(width: 12),
-                        _statusChip(label: batch['status'] == 'completed' ? 'Completed' : 'Active', color: batch['status'] == 'completed' ? WebColors.completed : WebColors.accent),
+                        _statusChip(label: batch['status'] == 'completed' ? 'Completed' : 'Active', color: batch['status'] == 'completed' ? context.screenCompleted : context.screenAccent),
                       ],
                     ),
                   );
@@ -948,8 +948,8 @@ class _Metric extends StatelessWidget {
       const SizedBox(height: 6),
       Text(
         value,
-        style: const TextStyle(
-          color: Colors.white,
+        style: TextStyle(
+          color: context.screenInk,
           fontSize: 28,
           fontWeight: FontWeight.w700,
         ),
@@ -959,7 +959,7 @@ class _Metric extends StatelessWidget {
         fit: BoxFit.scaleDown,
         child: Text(
           label,
-          style: const TextStyle(color: WebColors.muted, fontSize: 12),
+          style: TextStyle(color: context.screenMuted, fontSize: 12),
         ),
       ),
     ],

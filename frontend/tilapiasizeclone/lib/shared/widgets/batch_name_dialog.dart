@@ -14,10 +14,10 @@ Future<String?> askForBatchName(BuildContext context) {
             borderRadius: BorderRadius.circular(20),
             side: const BorderSide(color: Colors.white24),
           ),
-          title: const Row(children: [
-            Icon(Icons.create_new_folder_outlined, color: WebColors.accent),
+          title: Row(children: [
+            Icon(Icons.create_new_folder_outlined, color: context.screenAccent),
             SizedBox(width: 12),
-            Expanded(child: Text('Create a new batch', style: TextStyle(color: Colors.white))),
+            Expanded(child: Text('Create a new batch', style: TextStyle(color: context.screenInk))),
           ]),
           content: SizedBox(
             width: 420,
@@ -25,23 +25,23 @@ Future<String?> askForBatchName(BuildContext context) {
               autofocus: true,
               maxLength: 160,
               textInputAction: TextInputAction.done,
-              style: const TextStyle(color: Colors.white),
-              cursorColor: WebColors.accent,
+              style: TextStyle(color: context.screenInk),
+              cursorColor: context.screenAccent,
               decoration: InputDecoration(
                 labelText: 'Batch name',
                 hintText: 'e.g. Pond 2 morning harvest',
-                labelStyle: const TextStyle(color: WebColors.muted),
-                hintStyle: const TextStyle(color: WebColors.muted),
-                counterStyle: const TextStyle(color: WebColors.muted),
+                labelStyle: TextStyle(color: context.screenMuted),
+                hintStyle: TextStyle(color: context.screenMuted),
+                counterStyle: TextStyle(color: context.screenMuted),
                 filled: true,
-                fillColor: Colors.white.withValues(alpha: .06),
+                fillColor: context.screenInk.withValues(alpha: .06),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                   borderSide: const BorderSide(color: Colors.white24),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: WebColors.accent, width: 2),
+                  borderSide: BorderSide(color: context.screenAccent, width: 2),
                 ),
               ),
               onChanged: (value) => update(() => name = value.trim()),
@@ -53,14 +53,14 @@ Future<String?> askForBatchName(BuildContext context) {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Cancel', style: TextStyle(color: WebColors.muted)),
+              child: Text('Cancel', style: TextStyle(color: context.screenMuted)),
             ),
             FilledButton.icon(
               onPressed: name.isEmpty ? null : () => Navigator.pop(dialogContext, name),
               style: FilledButton.styleFrom(
-                backgroundColor: WebColors.accent,
+                backgroundColor: context.screenAccent,
                 foregroundColor: WebColors.background,
-                disabledForegroundColor: WebColors.muted,
+                disabledForegroundColor: context.screenMuted,
                 disabledBackgroundColor: Colors.white12,
               ),
               icon: const Icon(Icons.save_outlined, size: 18),

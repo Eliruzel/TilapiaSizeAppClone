@@ -14,9 +14,10 @@ import './history_screen.dart';
 import './camera_capture_screen.dart';
 import '../../widgets/mobile_bottom_nav.dart';
 import '../../../theme/mobile_colors.dart';
+import '../../../theme/web_colors.dart';
 
 const _mobileBg = MobileColors.background;
-const _mobileSurface = MobileColors.surface;
+
 
 /// Mobile screens with connected profile and UI-only grading workflows.
 class MobileFarmerDashboard extends StatefulWidget {
@@ -84,7 +85,7 @@ class _MobileFarmerDashboardState extends State<MobileFarmerDashboard> with Widg
     final username = _account['username']?.toString().trim() ?? '';
     final avatar = _account['avatar_image'] as String?;
     return Scaffold(
-      backgroundColor: _mobileBg,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       resizeToAvoidBottomInset: true,
       bottomNavigationBar: MobileBottomNav(
         currentIndex: _tab,
@@ -92,11 +93,11 @@ class _MobileFarmerDashboardState extends State<MobileFarmerDashboard> with Widg
         onCameraPressed: _camera,
       ),
       body: Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [_mobileBg, Color(0xFF0D2C78), Color(0xFF25479B)],
+            colors: context.lightMode ? [Colors.white, Color(0xFFF5F8FC)] : [_mobileBg, Color(0xFF0D2C78), Color(0xFF25479B)],
           ),
         ),
         child: SafeArea(
@@ -106,9 +107,9 @@ class _MobileFarmerDashboardState extends State<MobileFarmerDashboard> with Widg
               Container(
                 height: 68,
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                decoration: const BoxDecoration(
-                  color: _mobileBg,
-                  border: Border(bottom: BorderSide(color: Colors.white12)),
+                decoration: BoxDecoration(
+                  color: context.lightMode ? Colors.white : _mobileBg,
+                  border: Border(bottom: BorderSide(color: context.lightMode ? Colors.black : Colors.white12)),
                 ),
                 child: Row(
                   children: [
@@ -121,14 +122,14 @@ class _MobileFarmerDashboardState extends State<MobileFarmerDashboard> with Widg
                       width: 1,
                       height: 26,
                       margin: const EdgeInsets.symmetric(horizontal: 12),
-                      color: Colors.white30,
+                      color: context.lightMode ? Colors.black : Colors.white30,
                     ),
                     Expanded(
                       child: Text(
                         _titles[_tab],
                         maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white,
+                        style: TextStyle(
+                          color: context.screenInk,
                           fontSize: 20,
                           fontWeight: FontWeight.w700,
                         ),
@@ -151,15 +152,15 @@ class _MobileFarmerDashboardState extends State<MobileFarmerDashboard> with Widg
                                   username.isEmpty ? (_account['full_name']?.toString() ?? 'Profile') : username,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(color: Colors.white),
+                                  style: TextStyle(color: context.screenInk),
                                 ),
                               ),
                               const SizedBox(width: 6),
                               CircleAvatar(
                                 radius: 20,
-                                backgroundColor: _mobileSurface,
+                                backgroundColor: context.screenSurface,
                                 backgroundImage: avatar == null || avatar.isEmpty ? null : MemoryImage(base64Decode(avatar)),
-                                child: avatar == null || avatar.isEmpty ? const Icon(Icons.person_outline, color: Colors.white) : null,
+                                child: avatar == null || avatar.isEmpty ? Icon(Icons.person_outline, color: context.screenInk) : null,
                               ),
                             ],
                           ),
@@ -210,10 +211,10 @@ class _MobileFarmerDashboardState extends State<MobileFarmerDashboard> with Widg
   void _openAdmin() {
     Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => Scaffold(
-        backgroundColor: _mobileBg,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         appBar: AppBar(
           title: const Text('Admin Panel'),
-          backgroundColor: _mobileBg,
+          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
           foregroundColor: Colors.white,
         ),
         body: const SafeArea(
@@ -241,7 +242,7 @@ class _MobileFarmerDashboardState extends State<MobileFarmerDashboard> with Widg
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
-        backgroundColor: _mobileSurface,
+        backgroundColor: context.screenSurface,
         title: const Text('Log out?'),
         content: const Text('Return to the guest page on this device.'),
         actions: [

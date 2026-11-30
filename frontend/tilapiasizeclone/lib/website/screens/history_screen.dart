@@ -78,6 +78,7 @@ class _WebHistoryScreenState extends State<WebHistoryScreen> {
   Widget build(BuildContext context) => RefreshIndicator(
     onRefresh: _load,
     child: ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.only(bottom: 28),
       children: [
         const Text('Your recent batch and account activity.', style: TextStyle(color: WebColors.muted, fontSize: 13)),

@@ -188,7 +188,7 @@ class _MobileFarmerDashboardState extends State<MobileFarmerDashboard> with Widg
                         ),
                       ),
                       1 => const WebMyBatchesScreen(),
-                      2 => const MobileHistoryScreen(),
+                      2 => const WebHistoryScreen(),
                       _ => WebProfileScreen(
                         account: _account,
                         onUpdated: _updateAccount,

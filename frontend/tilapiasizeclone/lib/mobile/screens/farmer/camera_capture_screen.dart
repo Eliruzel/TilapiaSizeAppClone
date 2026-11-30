@@ -27,7 +27,12 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen>
   Uint8List? _capturedBytes;
   String? _modelError;
   String? _cameraError;
-  String? _detectionMessage;
+  YOLOResult? _trackedFish;
+  bool _confirmedTrack = false;
+  Map<String, dynamic>? _measuredResult;
+  String? _liveFeedback;
+  Timer? _previewTimer;
+  DateTime? _retryAfter;
   bool _modelAssetAvailable = false;
   bool _modelLoaded = false;
   bool _cameraLoading = true;
@@ -61,6 +66,12 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen>
     _timer?.cancel();
     _session++;
     _resetCandidate();
+    _previewTimer?.cancel();
+    _trackedFish = null;
+    _confirmedTrack = false;
+    _measuredResult = null;
+    _liveFeedback = null;
+    _retryAfter = null;
     _running = false;
     _seconds = 0;
     _emptySince = null;
@@ -140,7 +151,26 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen>
       if (!mounted || session != _session || !_running || ModalRoute.of(context)?.isCurrent != true) return;
       if (bytes == null || bytes.isEmpty) throw StateError('Empty frame');
       final result = await ApiService.analyzeBatchImage(batchId: id, imageBytes: bytes, live: true);
-      if (mounted && result['saved'] == true) setState(() => _saved++);
+      if (!mounted || session != _session || !_running) return;
+      if (result['saved'] == true) {
+        setState(() {
+          _saved++;
+          _confirmedTrack = _trackedFish != null && (result['detections'] as List).length == 1;
+          _measuredResult = result;
+          _liveFeedback = 'Measured and saved. Clear the view for the next fish.';
+        });
+        _previewTimer?.cancel();
+        _previewTimer = Timer(const Duration(seconds: 4), () {
+          if (mounted) setState(() => _measuredResult = null);
+        });
+      } else {
+        setState(() {
+          _liveFeedback = 'Could not confirm the outline. Keep the whole fish in view.';
+          _resetCandidate();
+          _armed = true;
+          _retryAfter = DateTime.now().add(const Duration(seconds: 3));
+        });
+      }
     } catch (error) {
       if (mounted && session == _session) {
         setState(_stopLive);
@@ -272,9 +302,35 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen>
 
   void _onResults(List<YOLOResult> results) {
     if (!mounted || !_running || ModalRoute.of(context)?.isCurrent != true) return;
-    final tilapia = results
-        .where((result) => result.className.toLowerCase() == 'tilapia' && result.confidence >= .80)
-        .toList(growable: false);
+    // The bundled detector's metadata maps class 0 to Tilapia.
+    final tilapia = results.where((result) =>
+        result.classIndex == 0 && result.confidence >= .60 &&
+        !result.normalizedBox.isEmpty && !result.boundingBox.isEmpty).toList();
+    final previousTrack = _trackedFish;
+    if (previousTrack != null) {
+      YOLOResult? match;
+      var bestOverlap = .5;
+      for (final fish in tilapia) {
+        final previous = previousTrack.normalizedBox;
+        final current = fish.normalizedBox;
+        final overlap = previous.intersect(current);
+        if (overlap.isEmpty) continue;
+        final area = overlap.width * overlap.height;
+        final score = area / (previous.width * previous.height + current.width * current.height - area);
+        if (score >= bestOverlap) {
+          bestOverlap = score;
+          match = fish;
+        }
+      }
+      if (_confirmedTrack) {
+        setState(() {
+          _trackedFish = match;
+          _confirmedTrack = match != null;
+        });
+      } else {
+        _trackedFish = match;
+      }
+    }
     if (_running && !_savingFrame) {
       if (tilapia.isEmpty) {
         final now = DateTime.now();
@@ -283,7 +339,7 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen>
         if (now.difference(_emptySince!) >= const Duration(seconds: 1)) _armed = true;
       } else {
         _emptySince = null;
-        if (_armed) {
+        if (_armed && !(_retryAfter?.isAfter(DateTime.now()) ?? false)) {
           final best = tilapia.reduce((a, b) => a.confidence >= b.confidence ? a : b);
           final box = best.normalizedBox;
           final now = DateTime.now();
@@ -300,17 +356,14 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen>
           _lastSeen = now;
           _hits++;
           if (_hits >= 4 && now.difference(_firstSeen!) >= const Duration(seconds: 1)) {
+            _trackedFish = tilapia.length == 1 ? best : null;
+            _confirmedTrack = false;
             unawaited(_saveFrame());
           }
         }
       }
     }
-    final message = tilapia.isEmpty
-        ? 'No tilapia detected'
-        : '${tilapia.length} tilapia detected';
-    if (message != _detectionMessage) {
-      setState(() => _detectionMessage = message);
-    }
+
   }
 
   Future<void> _capture() async {
@@ -352,6 +405,7 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen>
     WidgetsBinding.instance.removeObserver(this);
     final camera = _cameraController;
     if (camera != null) unawaited(camera.dispose());
+    _previewTimer?.cancel();
     _yoloController.dispose();
     super.dispose();
   }
@@ -512,6 +566,24 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen>
           }
         },
       ),
+      if (_running && _confirmedTrack && _trackedFish != null)
+        IgnorePointer(child: LayoutBuilder(builder: (_, bounds) {
+          final fish = _trackedFish!;
+          final rect = fish.boundingBox;
+          final frame = Size(rect.width / fish.normalizedBox.width,
+              rect.height / fish.normalizedBox.height);
+          final fitted = applyBoxFit(BoxFit.cover, frame, bounds.biggest);
+          final crop = Alignment.center.inscribe(fitted.source, Offset.zero & frame);
+          final scale = bounds.maxWidth / crop.width;
+          return Stack(children: [
+            Positioned.fromRect(
+              rect: Rect.fromPoints((rect.topLeft - crop.topLeft) * scale,
+                  (rect.bottomRight - crop.topLeft) * scale),
+              child: DecoratedBox(decoration: BoxDecoration(
+                border: Border.all(color: MobileColors.accent, width: 3))),
+            ),
+          ]);
+        })),
       if (_modelLoaded && _running)
         Positioned(
           top: 14,
@@ -525,7 +597,8 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen>
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               child: Text(
-                _detectionMessage ?? 'Looking for tilapia…',
+                _measuredResult != null ? 'Last measured · Length × width\n${(_measuredResult!['detections'] as List).map((fish) => "${fish['length_cm']} × ${fish['width_cm']} cm").join(' · ')}' :
+                _savingFrame ? 'Checking fish outline…' : 'Live · Looking for tilapia…',
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   color: Colors.white,
@@ -548,9 +621,9 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen>
       ),
       Text(
         _seconds > 0 ? 'Starting in $_seconds…' :
-        _savingFrame ? 'Saving detection…' :
+        _savingFrame ? 'Measuring the fish outline…' :
         !_modelLoaded ? 'Waiting for the live detector' :
-        _running ? '$_saved saved · Clear the view before the next fish.' :
+        _running ? '$_saved saved · ${_liveFeedback ?? 'Hold the camera steady.'}' :
         '$_saved saved · Detected photos are saved during the live session.',
         textAlign: TextAlign.center, style: const TextStyle(color: MobileColors.muted),
       ),
